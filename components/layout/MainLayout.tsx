@@ -12,7 +12,7 @@ export default function MainLayout({
   return (
     <div className="flex h-screen flex-col overflow-hidden">
       <TitleBar />
-      <main className="flex-1 overflow-auto">{children}</main>
+      <main className="flex-1 overflow-hidden px-4">{children}</main>
     </div>
   );
 }
