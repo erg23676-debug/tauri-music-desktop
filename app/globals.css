@@ -1,13 +1,111 @@
 @import "tailwindcss";
 
+/* 暗色改用 class 策略（默认是 prefers-color-scheme，无法手动切）。
+   .dark 类由主题逻辑加到 <html> 上。 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* 注册渐变颜色为 <color> 类型的自定义属性，使其可被 transition 平滑过渡。
+   （CSS 无法直接过渡 background 渐变，必须借助已注册类型的变量逐帧重算。） */
+@property --gradient-color {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
+/* ===== 语义 token：明色默认 ===== */
+:root {
+  --background: #f6f6f6;
+  --foreground: #0f0f0f;
+  --card: #ffffff;
+  --card-foreground: #0f0f0f;
+  --muted: #ececec;
+  --muted-foreground: #6b7280;
+  --border: #e5e5e5;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  /* primary 系列由 accent 覆盖，这里给个默认值 */
+  --primary: #6d4df2;
+  --primary-foreground: #ffffff;
+  --ring: var(--primary);
+}
+
+/* ===== 暗色覆盖（基础 token；primary 在 accent 段按明暗分别给）===== */
+.dark {
+  --background: #1c1c1e;
+  --foreground: #f6f6f6;
+  --card: #2a2a2d;
+  --card-foreground: #f6f6f6;
+  --muted: #3a3a3d;
+  --muted-foreground: #9ca3af;
+  --border: #3a3a3d;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+}
+
+/* ===== 配色 accent：覆盖 primary 系列，明/暗各一份 ===== */
+[data-accent="violet"] {
+  --primary: #6d4df2;
+  --primary-foreground: #ffffff;
+}
+.dark[data-accent="violet"] {
+  --primary: #8b6df5;
+}
+
+[data-accent="blue"] {
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+}
+.dark[data-accent="blue"] {
+  --primary: #3b82f6;
+}
+
+[data-accent="green"] {
+  --primary: #16a34a;
+  --primary-foreground: #ffffff;
+}
+.dark[data-accent="green"] {
+  --primary: #22c55e;
+}
+
+[data-accent="orange"] {
+  --primary: #ea580c;
+  --primary-foreground: #ffffff;
+}
+.dark[data-accent="orange"] {
+  --primary: #f97316;
+}
+
+[data-accent="rose"] {
+  --primary: #e11d48;
+  --primary-foreground: #ffffff;
+}
+.dark[data-accent="rose"] {
+  --primary: #f43f5e;
+}
+
+/* ===== 把 token 暴露给 Tailwind 工具类 =====
+   inline 关键字保证工具类引用运行时变量，让 .dark / [data-accent] 的覆盖生效。 */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+}
+
+/* ===== 全局基础 ===== */
 :root {
   font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
   font-size: 16px;
   line-height: 24px;
   font-weight: 400;
-
-  color: #0f0f0f;
-  background-color: #f6f6f6;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -16,9 +114,7 @@
   -webkit-text-size-adjust: 100%;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
-  }
+body {
+  background-color: var(--background);
+  color: var(--foreground);
 }

@@ -18,7 +18,9 @@ tauri-demo/
 │   └── globals.css         #   全局样式 + Tailwind 入口
 │
 ├── components/             # 【全局通用组件】无业务语义、可跨功能复用
-│   └── ui/                 #   基础 UI 原子组件（Button、Slider、Icon...）
+│   ├── ui/                 #   基础 UI 原子组件（Button、Slider、Icon...）
+│   ├── layout/             #   app 外壳组件（MainLayout、TitleBar）
+│   └── theme/              #   主题系统（ThemeProvider/ThemeScript/ThemeSwitcher）→ 见 docs/THEME.md
 │
 ├── features/              # 【业务功能模块】每个功能自含其组件/hooks/类型
 │   └── player/             #   播放器功能
@@ -38,10 +40,13 @@ tauri-demo/
 ├── types/                # 【全局类型】被多个功能共享的类型定义
 ├── config/               # 【配置】env.ts 统一读取环境变量、常量出口
 │
+├── docs/                 # 【开发文档】专项规范，如 THEME.md（主题系统）
 ├── public/               # 静态资源（图标、SVG），按 / 绝对路径引用
 └── src-tauri/            # 【Rust 后端】命令、配置、图标（前端迁移不动这里）
     └── src/lib.rs         #   #[tauri::command] 定义处
 ```
+
+> 主题/换肤相关开发请先读 [docs/THEME.md](./docs/THEME.md)：颜色一律用语义 token 工具类，禁止写死颜色。
 
 ## 各目录职责与放置规则
 
