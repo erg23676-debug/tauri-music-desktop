@@ -17,6 +17,11 @@ dist-ssr
 /out/
 next-env.d.ts
 
+# env files（真实变量不入库，仅提交 .env.example 模板）
+.env
+.env*.local
+!.env.example
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
