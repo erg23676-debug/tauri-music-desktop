@@ -1,6 +1,6 @@
-# Tauri + React + Typescript
+# TauriMusic
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+基于 Tauri 2 + Next.js (App Router) + TypeScript 的桌面音乐应用。
 
 ## Recommended IDE Setup
 

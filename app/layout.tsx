@@ -4,8 +4,8 @@ import { ThemeScript } from "@/components/theme/ThemeScript";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Tauri + Next.js + Typescript",
-  description: "A Tauri App powered by Next.js",
+  title: "TauriMusic",
+  description: "A music desktop app powered by Tauri + Next.js",
 };
 
 export default function RootLayout({

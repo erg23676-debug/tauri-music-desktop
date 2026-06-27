@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "tauri-demo",
+  "productName": "TauriMusic",
   "version": "0.1.0",
-  "identifier": "com.tauri-demo.app",
+  "identifier": "com.taurimusic.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "tauri-demo",
+        "title": "TauriMusic",
         "width": 1050,
         "height": 750,
         "minWidth": 1050,

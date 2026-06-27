@@ -11,7 +11,7 @@
 ## 目录总览
 
 ```
-tauri-demo/
+tauri-music/
 ├── app/                    # 【路由层】Next.js App Router：只放页面、布局、路由
 │   ├── layout.tsx          #   根布局（<html>/<body>、metadata、引入 globals.css）
 │   ├── page.tsx            #   首页
