@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { greet } from "@/lib/tauri/commands";
 
 export default function Home() {
   const [greetMsg, setGreetMsg] = useState("");
   const [name, setName] = useState("");
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
+  async function handleGreet() {
+    // Tauri 命令统一从 @/lib/tauri/commands 调用，不在组件里裸写 invoke
+    setGreetMsg(await greet(name));
   }
 
   return (
@@ -45,7 +45,7 @@ export default function Home() {
         className="flex justify-center"
         onSubmit={(e) => {
           e.preventDefault();
-          greet();
+          handleGreet();
         }}
       >
         <input
