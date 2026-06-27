@@ -54,6 +54,56 @@ tauri-demo/
 | `lib/` | 与业务无关的底层封装（HTTP、invoke、工具） | 业务逻辑 |
 | `config/` | 环境变量出口、全局常量 | 逻辑代码 |
 
+## app/ 目录规范（App Router）
+
+`app/` 是 Next.js App Router 的**路由层**，规则由框架强制（文件名约定），
+与 `features/`、`lib/` 那种项目自定义约定不同。核心原则：**`app/` 保持薄，
+只放路由、页面、布局**；页面内的可复用组件抽到 `features/<功能>/components/`，
+逻辑抽到 `lib/`，状态抽到 `stores/`。
+
+### 路由规则
+
+- **文件夹 = 路由段**，目录结构即 URL：`app/library/page.tsx` → `/library`。
+- **特殊文件名**才有路由含义；其余文件不会成为路由，可就近 colocate。
+
+| 文件 | 作用 |
+|---|---|
+| `page.tsx` | 该路由的页面 UI。没有它，该路径不可访问 |
+| `layout.tsx` | 共享布局，包裹子路由，导航时**不重新渲染**（适合放播放器底栏、侧边导航） |
+| `loading.tsx` | 加载态 UI（Suspense 边界） |
+| `error.tsx` | 错误边界 UI（必须是客户端组件） |
+| `not-found.tsx` | 404 UI |
+| `template.tsx` | 类似 layout，但每次导航**会重新渲染** |
+| `route.ts` | API 路由 —— ⚠️ 本项目静态导出下**不可用**（见下） |
+
+- `(分组名)` 圆括号目录 = 路由分组，**不影响 URL**，仅用于组织/共享不同 layout。
+- `[id]` 动态段、`[...slug]` 捕获所有段。
+- **默认是 Server Component**；用 `useState`/事件/Tauri `invoke` 的页面必须首行 `"use client"`。
+
+### Tauri 静态导出下的额外约束（重要）
+
+因 `next.config.ts` 为 `output: "export"`，运行时**没有 Node 服务器**：
+
+1. **`route.ts`（API 路由）不能用**——它需要服务器。调后端走 `lib/api/client.ts`，
+   调本机能力走 `lib/tauri/commands.ts`（Rust）。
+2. **动态路由 `[id]` 必须构建期可穷举**，需配 `generateStaticParams()`。若 id 是运行时才知道
+   （歌单/曲目 id 多半如此），**不要用 `/playlist/[id]` 路径路由**，改用查询参数
+   `/playlist?id=123`（`useSearchParams` 读）或把 id 存进 Zustand、页面不变只换内容。
+3. **Server Component 的「服务端」其实是构建期**；真正的动态数据基本在客户端取，
+   所以本 app 多数页面会是 `"use client"`。
+
+### 推荐布局示例
+
+```
+app/
+├── layout.tsx          # 根布局：<html>/<body> + 全局播放器底栏（跨页面常驻）
+├── page.tsx            # 首页 /
+├── globals.css
+├── library/page.tsx    # 本地曲库 /library
+├── search/page.tsx     # 搜索 /search
+└── settings/page.tsx   # 设置 /settings
+```
+
 ## 命名规范
 
 - **组件文件**：`PascalCase.tsx`（如 `PlayerBar.tsx`），默认导出同名组件。
