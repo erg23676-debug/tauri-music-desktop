@@ -1,14 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { useBackgroundStore } from "@/stores/background";
-import {
-  getCookie,
-  getUserInfo,
-  type MusicProvider,
-  type UserInfo,
-} from "@/lib/tauri/commands";
+import { useUserStore } from "@/stores/user";
+import { type MusicProvider } from "@/lib/tauri/commands";
 import { openLoginWindow } from "@/lib/tauri/login-window";
 
 /** 登录配置 */
@@ -34,55 +30,35 @@ const LOGIN_CONFIGS: Record<
  */
 export default function HomePage() {
   const { setGradientColor, resetGradient } = useBackgroundStore();
-
-  // 用户信息
-  const [userInfos, setUserInfos] = useState<Record<MusicProvider, UserInfo | null>>({
-    netease: null,
-    qq: null,
-  });
-  const [isLoggingIn, setIsLoggingIn] = useState<Record<MusicProvider, boolean>>({
-    netease: false,
-    qq: false,
-  });
+  const { userInfos, isLoggingIn, fetchAllUserInfos } = useUserStore();
 
   const colors = ["#1db954", "#e11d48", "#2563eb", "#ea580c"];
 
-  // 检查登录状态并获取用户信息
+  // 检查登录状态并获取用户信息（只调用一次后端接口）
   useEffect(() => {
-    const checkLoginStatus = async () => {
-      try {
-        const neteaseInfo = await getUserInfo("netease");
-        const qqInfo = await getUserInfo("qq");
-        setUserInfos({
-          netease: neteaseInfo.logged_in ? neteaseInfo : null,
-          qq: qqInfo.logged_in ? qqInfo : null,
-        });
-      } catch (error) {
-        console.error("获取用户信息失败:", error);
-      }
-    };
-    checkLoginStatus();
-  }, []);
+    fetchAllUserInfos();
+  }, [fetchAllUserInfos]);
 
   /** 打开登录窗口 */
   const handleLogin = async (provider: MusicProvider) => {
-    setIsLoggingIn((prev) => ({ ...prev, [provider]: true }));
+    useUserStore.setState((state) => ({
+      isLoggingIn: { ...state.isLoggingIn, [provider]: true },
+    }));
 
     try {
       await openLoginWindow(provider);
-      // 登录成功，获取用户信息
-      const info = await getUserInfo(provider);
-      setUserInfos((prev) => ({
-        ...prev,
-        [provider]: info.logged_in ? info : null,
-      }));
+      // 登录成功，清除缓存并重新获取用户信息
+      useUserStore.getState().clearAllUserInfo();
+      await fetchAllUserInfos();
     } catch (error) {
       const errorMsg = String(error);
       if (!errorMsg.includes("超时")) {
         console.error("登录失败:", error);
       }
     } finally {
-      setIsLoggingIn((prev) => ({ ...prev, [provider]: false }));
+      useUserStore.setState((state) => ({
+        isLoggingIn: { ...state.isLoggingIn, [provider]: false },
+      }));
     }
   };
 

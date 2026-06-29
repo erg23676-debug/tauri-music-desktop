@@ -47,10 +47,18 @@ export interface UserInfo {
 }
 
 /**
- * 获取用户信息
- * @param provider - 音源类型："qq" | "netease"
- * @returns 用户信息
+ * 批量获取所有已登录平台的用户信息
+ * 只会调用一次后端接口，后端分别获取各平台信息
+ * @returns 各平台用户信息的映射，未登录的平台不会包含在结果中
  */
-export function getUserInfo(provider: MusicProvider): Promise<UserInfo> {
-  return invoke("get_user_info", { provider });
+export function getAllUserInfos(): Promise<Record<MusicProvider, UserInfo>> {
+  return invoke("get_all_user_infos");
+}
+
+/**
+ * 退出登录（清除指定平台的 Cookie）
+ * @param provider - 音源类型："qq" | "netease"
+ */
+export function logout(provider: MusicProvider): Promise<void> {
+  return invoke("logout", { provider });
 }

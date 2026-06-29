@@ -107,6 +107,18 @@ pub fn get_cookie(provider: &str) -> Result<String, String> {
     Ok(content)
 }
 
+/// 删除 Cookie 文件
+pub fn delete_cookie(provider: &str) -> Result<(), String> {
+    let path = get_cookie_path(provider)?;
+
+    if path.exists() {
+        fs::remove_file(&path)
+            .map_err(|e| format!("[cookie] failed to delete cookie file: {}", e))?;
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

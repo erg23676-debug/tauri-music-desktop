@@ -19,7 +19,9 @@ pub fn run() {
             commands::auth::get_cookie,
             commands::auth::open_login,
             commands::auth::close_login_window,
-            commands::user::get_user_info
+            commands::user::get_user_info,
+            commands::user::get_all_user_infos,
+            commands::user::logout
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
