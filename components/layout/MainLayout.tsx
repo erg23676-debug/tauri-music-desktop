@@ -1,5 +1,9 @@
+"use client";
+
 import { GradientBackdrop } from "@/components/layout/GradientBackdrop";
 import { TitleBar } from "@/components/layout/TitleBar";
+import { PlayerContainer } from "@/features/player/components";
+import { useAudio } from "@/features/player/hooks";
 
 /**
  * 应用外壳：顶栏常驻 + 内容区独立滚动 + 整页渐变背景。
@@ -11,13 +15,17 @@ export default function MainLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // 初始化音频播放器
+  useAudio();
+
   return (
     <div className="relative flex h-screen flex-col overflow-hidden">
       {/* 渐变层铺满整个外壳（含顶栏区域），从窗口顶端起；顶栏与内容都叠在其上 */}
       <GradientBackdrop />
       <div className="relative z-10 flex flex-1 flex-col overflow-hidden">
         <TitleBar />
-        <main className="flex-1 overflow-auto px-4">{children}</main>
+        <main className="flex-1 overflow-auto px-4 pb-24">{children}</main>
+        <PlayerContainer />
       </div>
     </div>
   );

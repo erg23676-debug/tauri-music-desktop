@@ -133,12 +133,14 @@ export default function HomePage() {
         </div>
       </div>
 
-      <Link
-        href="/theme"
-        className="mt-6 inline-block text-sm text-primary hover:underline"
-      >
-        前往主题设置 →
-      </Link>
+      <div className="mt-6">
+        <Link
+          href="/theme"
+          className="inline-block text-sm text-primary hover:underline"
+        >
+          前往主题设置 →
+        </Link>
+      </div>
     </div>
   );
 }
