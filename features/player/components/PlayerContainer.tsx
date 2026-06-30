@@ -84,7 +84,7 @@ export function PlayerContainer() {
             {/* 右侧：功能按钮 */}
             <div className="flex items-center justify-end gap-2 h-full">
               <GlassIcon icon={Music} size="sm" title="歌词" />
-              <div data-playlist-trigger>
+              <div data-playlist-trigger className="flex items-center">
                 <GlassIcon
                   icon={ListMusic}
                   size="sm"
