@@ -118,3 +118,19 @@ body {
   background-color: var(--background);
   color: var(--foreground);
 }
+
+/* 播放列表滑入动画 */
+@keyframes slide-in-from-right {
+  from {
+    transform: translateX(1rem);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-in-from-right {
+  animation: slide-in-from-right 0.3s ease-out;
+}

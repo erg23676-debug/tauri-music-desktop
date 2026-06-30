@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { usePlayerStore, type PlayMode } from "@/stores/player";
 import { Heart, Music, ListMusic, Shuffle, Repeat, Repeat1 } from "lucide-react";
 import { CoverArt } from "./CoverArt";
@@ -7,6 +8,7 @@ import { TrackInfo } from "./TrackInfo";
 import { PlaybackControls } from "./PlaybackControls";
 import { ProgressBar } from "./ProgressBar";
 import { VolumeControl } from "./VolumeControl";
+import { PlayListDrawer } from "./PlayListDrawer";
 import { GlassIcon } from "@/components/ui";
 import "../styles/glass.css";
 
@@ -17,6 +19,7 @@ import "../styles/glass.css";
  */
 export function PlayerContainer() {
   const { current, isPlaying, playMode, setPlayMode } = usePlayerStore();
+  const [isPlayListOpen, setIsPlayListOpen] = useState(false);
 
   // 切换播放模式
   const togglePlayMode = () => {
@@ -80,12 +83,25 @@ export function PlayerContainer() {
             {/* 右侧：功能按钮 */}
             <div className="flex items-center justify-end gap-2">
               <GlassIcon icon={Music} size="sm" title="歌词" />
-              <GlassIcon icon={ListMusic} size="sm" title="播放队列" />
+              <div data-playlist-trigger>
+                <GlassIcon
+                  icon={ListMusic}
+                  size="sm"
+                  onClick={() => setIsPlayListOpen(!isPlayListOpen)}
+                  title="播放队列"
+                />
+              </div>
               <VolumeControl />
             </div>
           </div>
         </div>
       </div>
+
+      {/* 播放列表抽屉 */}
+      <PlayListDrawer
+        isOpen={isPlayListOpen}
+        onClose={() => setIsPlayListOpen(false)}
+      />
     </div>
   );
 }

@@ -80,6 +80,9 @@ export function useAudio() {
 
     const audio = audioRef.current;
 
+    // 先暂停当前播放
+    audio.pause();
+
     // 如果 URL 为空但有平台信息，先获取 URL
     if (!current.url && current.provider && current.platformId) {
       getSongUrl(current.provider, current.platformId)
@@ -91,7 +94,9 @@ export function useAudio() {
           audio.src = url;
           audio.load();
           if (isPlaying) {
-            audio.play().catch(console.error);
+            audio.play().catch((e) => {
+              if (e.name !== 'AbortError') console.error(e);
+            });
           }
         })
         .catch((error) => {
@@ -104,7 +109,9 @@ export function useAudio() {
     audio.load();
 
     if (isPlaying) {
-      audio.play().catch(console.error);
+      audio.play().catch((e) => {
+        if (e.name !== 'AbortError') console.error(e);
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current]);
@@ -116,7 +123,9 @@ export function useAudio() {
     const audio = audioRef.current;
 
     if (isPlaying) {
-      audio.play().catch(console.error);
+      audio.play().catch((e) => {
+        if (e.name !== 'AbortError') console.error(e);
+      });
     } else {
       audio.pause();
     }
