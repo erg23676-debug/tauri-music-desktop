@@ -1476,6 +1476,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
       ref={containerRef}
       className="fixed inset-0 z-[100] bg-black"
     >
+      {/* Three.js 画布 */}
       <div
         ref={canvasRef}
         className="absolute inset-0 cursor-grab active:cursor-grabbing"
@@ -1485,25 +1486,25 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
         onMouseLeave={handleMouseUp}
       />
 
-      <button
-        onClick={onClose}
-        className="absolute top-6 right-6 p-3 rounded-full bg-white/10 hover:bg-white/20 transition-colors pointer-events-auto"
-      >
-        <X className="w-6 h-6 text-white" />
-      </button>
+      {/* 顶部拖拽区域（Tauri 窗口拖拽） */}
+      <div
+        data-tauri-drag-region
+        className="absolute top-0 left-0 right-0 h-10 pointer-events-auto cursor-grab active:cursor-grabbing"
+      />
 
+      {/* 歌曲信息 */}
       {current && (
-        <div className="absolute top-6 left-6 flex items-center gap-4 pointer-events-auto">
+        <div className="absolute top-10 left-6 flex items-center gap-3 pointer-events-auto z-10">
           {current.cover && (
             <img
               src={current.cover}
               alt={current.title}
-              className="w-12 h-12 rounded-lg object-cover"
+              className="w-10 h-10 rounded-lg object-cover"
             />
           )}
           <div>
-            <h2 className="text-white font-medium">{current.title}</h2>
-            <p className="text-white/60 text-sm">{current.artist}</p>
+            <h2 className="text-white text-sm font-medium">{current.title}</h2>
+            <p className="text-white/60 text-xs">{current.artist}</p>
           </div>
         </div>
       )}
