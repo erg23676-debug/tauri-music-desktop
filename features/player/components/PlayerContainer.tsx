@@ -9,6 +9,7 @@ import { PlaybackControls } from "./PlaybackControls";
 import { ProgressBar } from "./ProgressBar";
 import { VolumeControl } from "./VolumeControl";
 import { PlayListDrawer } from "./PlayListDrawer";
+import { LiquidGlass } from "@/components/ui/LiquidGlass";
 import { GlassIcon } from "@/components/ui";
 import "../styles/glass.css";
 
@@ -45,8 +46,8 @@ export function PlayerContainer() {
     <div className="fixed bottom-2 left-0 right-0 z-50 select-none">
       {/* 播放器主容器 */}
       <div className="relative mx-auto w-full max-w-5xl px-4">
-        {/* 毛玻璃背景 - 胶囊形状 */}
-        <div className="glass glass-shine rounded-xl">
+        {/* 液态玻璃背景 */}
+        <LiquidGlass borderRadius={12}>
           {/* 进度条 - 顶部 */}
           <div className="px-4 pt-1.5">
             <ProgressBar />
@@ -81,7 +82,7 @@ export function PlayerContainer() {
             </div>
 
             {/* 右侧：功能按钮 */}
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex items-center justify-end gap-2 h-full">
               <GlassIcon icon={Music} size="sm" title="歌词" />
               <div data-playlist-trigger>
                 <GlassIcon
@@ -94,7 +95,7 @@ export function PlayerContainer() {
               <VolumeControl />
             </div>
           </div>
-        </div>
+        </LiquidGlass>
       </div>
 
       {/* 播放列表抽屉 */}
