@@ -53,9 +53,12 @@ pub async fn search_songs(keyword: &str, page: i32, page_size: i32) -> Result<Ve
 /// provider: "qq" | "netease"
 /// platform_id: 平台内的歌曲 ID
 pub async fn get_song_url(provider: &str, platform_id: &str) -> Result<String, String> {
+    // 获取 cookie
+    let cookie = crate::cookie::get_cookie(provider).unwrap_or_default();
+
     match provider {
         "qq" => qq::get_song_url(platform_id).await,
-        "netease" => netease::get_song_url(platform_id).await,
+        "netease" => netease::get_song_url(platform_id, &cookie).await,
         _ => Err(format!("[api] 不支持的音源: {}", provider)),
     }
 }

@@ -34,6 +34,10 @@ interface PlayerState {
   isSeeking: boolean;
   /** 是否需要重新播放 */
   needReplay: boolean;
+  /** 是否显示歌词页面 */
+  showLyrics: boolean;
+  /** 是否正在过渡动画 */
+  isTransitioning: boolean;
 
   play: (track: Track) => void;
   pause: () => void;
@@ -55,6 +59,8 @@ interface PlayerState {
   setIsSeeking: (isSeeking: boolean) => void;
   replay: () => void;
   setNeedReplay: (needReplay: boolean) => void;
+  setShowLyrics: (showLyrics: boolean) => void;
+  setIsTransitioning: (isTransitioning: boolean) => void;
 }
 
 export const usePlayerStore = create<PlayerState>((set, get) => ({
@@ -71,6 +77,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   duration: 0,
   isSeeking: false,
   needReplay: false,
+  showLyrics: false,
+  isTransitioning: false,
 
   play: (track) => {
     const { current, history } = get();
@@ -169,4 +177,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     setTimeout(() => set({ isSeeking: false }), 100);
   },
   setIsSeeking: (isSeeking) => set({ isSeeking }),
+  setShowLyrics: (showLyrics) => set({ showLyrics }),
+  setIsTransitioning: (isTransitioning) => set({ isTransitioning }),
 }));

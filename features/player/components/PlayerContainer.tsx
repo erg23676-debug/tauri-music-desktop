@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { usePlayerStore, type PlayMode } from "@/stores/player";
 import { Heart, Music, ListMusic, Shuffle, Repeat, Repeat1 } from "lucide-react";
 import { CoverArt } from "./CoverArt";
@@ -9,6 +9,7 @@ import { PlaybackControls } from "./PlaybackControls";
 import { ProgressBar } from "./ProgressBar";
 import { VolumeControl } from "./VolumeControl";
 import { PlayListDrawer } from "./PlayListDrawer";
+import { ImmersiveView } from "./ImmersiveView";
 import { LiquidGlass } from "@/components/ui/LiquidGlass";
 import { GlassIcon } from "@/components/ui";
 import "../styles/glass.css";
@@ -19,7 +20,14 @@ import "../styles/glass.css";
  * 参考 Mineradio 的三栏布局
  */
 export function PlayerContainer() {
-  const { current, isPlaying, playMode, setPlayMode } = usePlayerStore();
+  const {
+    current,
+    isPlaying,
+    playMode,
+    setPlayMode,
+    showLyrics,
+    setShowLyrics,
+  } = usePlayerStore();
   const [isPlayListOpen, setIsPlayListOpen] = useState(false);
 
   // 切换播放模式
@@ -42,67 +50,92 @@ export function PlayerContainer() {
     }
   };
 
+  // 处理歌词按钮点击（只要有当前播放的音乐就能打开）
+  const handleLyricsClick = useCallback(() => {
+    if (!current) return;
+    setShowLyrics(true);
+  }, [current, setShowLyrics]);
+
+  // 关闭歌词页面
+  const handleCloseLyrics = useCallback(() => {
+    setShowLyrics(false);
+  }, [setShowLyrics]);
+
   return (
-    <div className="fixed bottom-2 left-0 right-0 z-50 select-none">
-      {/* 播放器主容器 */}
-      <div className="relative mx-auto w-full max-w-5xl px-4">
-        {/* 液态玻璃背景 */}
-        <LiquidGlass borderRadius={12}>
-          {/* 进度条 - 顶部 */}
-          <div className="px-4 pt-1.5">
-            <ProgressBar />
-          </div>
-
-          {/* 三栏控制布局 */}
-          <div className="grid grid-cols-3 items-center px-4 pb-2 pt-1">
-            {/* 左侧：封面 + 歌曲信息 */}
-            <div className="flex items-center gap-1.5">
-              <CoverArt cover={current?.cover} isPlaying={isPlaying} />
-              {current ? (
-                <TrackInfo track={current} />
-              ) : (
-                <div className="flex flex-col">
-                  <span className="text-xs font-medium text-muted-foreground">未播放</span>
-                  <span className="text-[10px] text-muted-foreground">--</span>
-                </div>
-              )}
+    <>
+      <div className="fixed bottom-2 left-0 right-0 z-50 select-none">
+        {/* 播放器主容器 */}
+        <div className="relative mx-auto w-full max-w-5xl px-4">
+          {/* 液态玻璃背景 */}
+          <LiquidGlass borderRadius={12}>
+            {/* 进度条 - 顶部 */}
+            <div className="px-4 pt-1.5">
+              <ProgressBar />
             </div>
 
-            {/* 中间：播放控制 */}
-            <div className="flex items-center justify-center gap-1">
-              <GlassIcon icon={Heart} size="sm" title="红心喜欢" />
-              <PlaybackControls />
-              <GlassIcon
-                icon={getPlayModeIcon()}
-                size="sm"
-                active={playMode !== "顺序播放"}
-                onClick={togglePlayMode}
-                title={playMode}
-              />
-            </div>
+            {/* 三栏控制布局 */}
+            <div className="grid grid-cols-3 items-center px-4 pb-2 pt-1">
+              {/* 左侧：封面 + 歌曲信息 */}
+              <div className="flex items-center gap-1.5">
+                <CoverArt cover={current?.cover} isPlaying={isPlaying} />
+                {current ? (
+                  <TrackInfo track={current} />
+                ) : (
+                  <div className="flex flex-col">
+                    <span className="text-xs font-medium text-muted-foreground">未播放</span>
+                    <span className="text-[10px] text-muted-foreground">--</span>
+                  </div>
+                )}
+              </div>
 
-            {/* 右侧：功能按钮 */}
-            <div className="flex items-center justify-end gap-2 h-full">
-              <GlassIcon icon={Music} size="sm" title="歌词" />
-              <div data-playlist-trigger className="flex items-center">
+              {/* 中间：播放控制 */}
+              <div className="flex items-center justify-center gap-1">
+                <GlassIcon icon={Heart} size="sm" title="红心喜欢" />
+                <PlaybackControls />
                 <GlassIcon
-                  icon={ListMusic}
+                  icon={getPlayModeIcon()}
                   size="sm"
-                  onClick={() => setIsPlayListOpen(!isPlayListOpen)}
-                  title="播放队列"
+                  active={playMode !== "顺序播放"}
+                  onClick={togglePlayMode}
+                  title={playMode}
                 />
               </div>
-              <VolumeControl />
+
+              {/* 右侧：功能按钮 */}
+              <div className="flex items-center justify-end gap-2 h-full">
+                <GlassIcon
+                  icon={Music}
+                  size="sm"
+                  onClick={handleLyricsClick}
+                  title="歌词"
+                  className={!current ? "opacity-50 cursor-not-allowed" : ""}
+                />
+                <div data-playlist-trigger className="flex items-center">
+                  <GlassIcon
+                    icon={ListMusic}
+                    size="sm"
+                    onClick={() => setIsPlayListOpen(!isPlayListOpen)}
+                    title="播放队列"
+                  />
+                </div>
+                <VolumeControl />
+              </div>
             </div>
-          </div>
-        </LiquidGlass>
+          </LiquidGlass>
+        </div>
+
+        {/* 播放列表抽屉 */}
+        <PlayListDrawer
+          isOpen={isPlayListOpen}
+          onClose={() => setIsPlayListOpen(false)}
+        />
       </div>
 
-      {/* 播放列表抽屉 */}
-      <PlayListDrawer
-        isOpen={isPlayListOpen}
-        onClose={() => setIsPlayListOpen(false)}
+      {/* 沉浸式视图（全屏 Three.js 场景） */}
+      <ImmersiveView
+        visible={showLyrics}
+        onClose={handleCloseLyrics}
       />
-    </div>
+    </>
   );
 }

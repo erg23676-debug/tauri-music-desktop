@@ -96,7 +96,7 @@ pub async fn search(keyword: &str, page: i32, page_size: i32) -> Result<Vec<Sear
 }
 
 /// 获取网易云音乐播放链接
-pub async fn get_song_url(song_id: &str) -> Result<String, String> {
+pub async fn get_song_url(song_id: &str, cookie: &str) -> Result<String, String> {
     let module = "netease";
     let url = "https://music.163.com/api/song/enhance/player/url";
 
@@ -105,12 +105,19 @@ pub async fn get_song_url(song_id: &str) -> Result<String, String> {
     logger::api_request(module, "POST", url, &[]);
 
     let client = reqwest::Client::new();
-    let response = client
+    let mut request = client
         .post(url)
         .header("Referer", "https://music.163.com/")
         .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
         .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(params)
+        .body(params);
+
+    // 如果有 Cookie，添加到请求中
+    if !cookie.is_empty() {
+        request = request.header("Cookie", cookie);
+    }
+
+    let response = request
         .send()
         .await
         .map_err(|e| format!("[{}] 请求失败: {}", module, e))?;

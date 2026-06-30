@@ -104,3 +104,24 @@ export function getSongUrl(
 ): Promise<string> {
   return invoke("get_song_url", { provider, platformId });
 }
+
+// ========== 歌词相关命令 ==========
+
+/** 歌词行 */
+export interface LyricLine {
+  time: number;
+  text: string;
+}
+
+/**
+ * 获取歌词
+ * @param provider - 平台标识："qq" | "netease"
+ * @param platformId - 平台内的歌曲 ID
+ * @returns 歌词数据
+ */
+export function getLyrics(
+  provider: string,
+  platformId: string,
+): Promise<LyricLine[]> {
+  return invoke("get_lyrics", { provider, platformId });
+}

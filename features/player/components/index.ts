@@ -4,3 +4,7 @@ export { TrackInfo } from "./TrackInfo";
 export { PlaybackControls } from "./PlaybackControls";
 export { ProgressBar } from "./ProgressBar";
 export { VolumeControl } from "./VolumeControl";
+export { ParticleTransition } from "./ParticleTransition";
+export { LyricsView } from "./LyricsView";
+export { ParticleLyricsView } from "./ParticleLyricsView";
+export { ImmersiveView } from "./ImmersiveView";
