@@ -27,6 +27,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
   const particlesRef = useRef<THREE.Points | null>(null);
   const bloomParticlesRef = useRef<THREE.Points | null>(null);
   const starRiverRef = useRef<THREE.Points | null>(null);
+  const starsRef = useRef<THREE.Points | null>(null);
   const lyricGroupRef = useRef<THREE.Group | null>(null);
 
   // 鼠标拖拽旋转状态
@@ -38,8 +39,8 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
   const { current, currentTime, isPlaying } = usePlayerStore();
   const { lyrics, currentLineIndex, updateCurrentLine } = useLyrics();
 
-  // 粒子网格大小
-  const GRID_SIZE = 118;
+  // 粒子网格大小（提高分辨率）
+  const GRID_SIZE = 300;
   const PARTICLE_COUNT = GRID_SIZE * GRID_SIZE;
 
   // 创建 dotTexture（完全复制 Mineradio 的 makeDotTexture）
@@ -85,6 +86,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
 
     // 创建场景
     const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000000); // 纯黑背景
     sceneRef.current = scene;
 
     // 创建相机
@@ -108,7 +110,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     const uvs = new Float32Array(PARTICLE_COUNT * 2);
     const randoms = new Float32Array(PARTICLE_COUNT);
 
-    const PLANE_SIZE = 4.8;
+    const PLANE_SIZE = 6.0;
     const texelStep = 1 / GRID_SIZE;
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {
@@ -887,8 +889,8 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
       uAlpha: { value: 1.0 },
       uParticleDim: { value: 1.0 },
       uProgress: { value: 0 },
-      uBloomSize: { value: 2.65 },
-      uBloomStrength: { value: 0.62 },
+      uBloomSize: { value: 3.5 },
+      uBloomStrength: { value: 1.0 },
     };
 
     return new THREE.ShaderMaterial({
@@ -906,7 +908,8 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
   const createStarRiver = useCallback(() => {
     if (!sceneRef.current || starRiverRef.current) return;
 
-    const count = 420;
+    // 增加粒子数量
+    const count = 1200;
     const geo = new THREE.BufferGeometry();
     const seeds = new Float32Array(count);
     const lanes = new Float32Array(count);
@@ -924,8 +927,8 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
 
     const starRiverUniforms = {
       uTime: { value: 0 },
-      uWidth: { value: 4.2 },
-      uHeight: { value: 0.58 },
+      uWidth: { value: 8.0 },   // 增加宽度
+      uHeight: { value: 1.2 },  // 增加高度
       uOpacity: { value: 0 },
       uColorA: { value: new THREE.Color(0x9cffdf) },
       uColorB: { value: new THREE.Color(0xfff7d2) },
@@ -939,14 +942,14 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
         varying float vSeed, vLane, vGlow;
         float hash(float n) { return fract(sin(n) * 43758.5453123); }
         void main() {
-          float laneBand = floor(lane * 5.0);
+          float laneBand = floor(lane * 8.0);
           float speed = 0.030 + hash(seed * 1.71) * 0.055 + laneBand * 0.005;
           float flow = fract(hash(seed * 2.13) + uTime * speed);
           float x = (flow - 0.5) * uWidth * (1.08 + hash(seed * 5.1) * 0.18);
           float curve = sin(flow * 6.2831853 * (0.92 + hash(seed * 4.0) * 0.46) + seed * 0.071 + uTime * 0.34);
           float breath = sin(uTime * (0.42 + hash(seed * 6.9) * 0.42) + seed * 0.093);
-          float y = (laneBand - 2.0) * uHeight * 0.135 + curve * uHeight * (0.20 + hash(seed * 9.0) * 0.18) + breath * uHeight * 0.10;
-          float z = -0.08 + (depthSeed - 0.5) * 0.44;
+          float y = (laneBand - 4.0) * uHeight * 0.135 + curve * uHeight * (0.20 + hash(seed * 9.0) * 0.18) + breath * uHeight * 0.10;
+          float z = -0.08 + (depthSeed - 0.5) * 0.6;
           vec3 pos = vec3(x, y, z);
           float edge = smoothstep(0.0, 0.18, flow) * (1.0 - smoothstep(0.82, 1.0, flow));
           vSeed = seed;
@@ -954,8 +957,9 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
           vGlow = edge * (0.62 + 0.38 * sin(uTime * (0.9 + hash(seed * 8.0) * 0.7) + seed));
           vec4 mv = modelViewMatrix * vec4(pos, 1.0);
           float dist = max(0.45, -mv.z);
-          float size = (0.030 + hash(seed * 12.0) * 0.040 + vGlow * 0.024) * 1.0;
-          gl_PointSize = clamp(size * 120.0 / dist, 1.0, 7.2);
+          // 增加粒子大小
+          float size = (0.15 + hash(seed * 12.0) * 0.15 + vGlow * 0.10) * 2.5;
+          gl_PointSize = clamp(size * 250.0 / dist, 3.0, 22.0);
           gl_Position = projectionMatrix * mv;
         }
       `,
@@ -969,8 +973,8 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
           if (dist > 0.5) discard;
           float tw = pow(0.5 + 0.5 * sin(uTime * (0.55 + fract(vSeed) * 0.35) + vSeed), 4.0);
           vec3 col = mix(uColorA, uColorB, smoothstep(0.12, 0.92, vLane) * 0.45 + tw * 0.42 + vGlow * 0.26);
-          float alpha = uOpacity * (0.20 + vGlow * 0.78 + tw * 0.32);
-          gl_FragColor = vec4(col * (0.82 + vGlow * 0.72 + tw * 0.32), alpha);
+          float alpha = uOpacity * (0.70 + vGlow * 0.78 + tw * 0.62);
+          gl_FragColor = vec4(col * (1.5 + vGlow * 1.0 + tw * 0.6), alpha);
         }
       `,
       transparent: true,
@@ -986,6 +990,87 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     starRiverRef.current = points;
   }, []);
 
+  // 创建星空（静态闪烁星星）
+  const createStars = useCallback(() => {
+    if (!sceneRef.current || starsRef.current) return;
+
+    const STAR_COUNT = 3000;
+    const geo = new THREE.BufferGeometry();
+    const positions = new Float32Array(STAR_COUNT * 3);
+    const sizes = new Float32Array(STAR_COUNT);
+    const twinklePhases = new Float32Array(STAR_COUNT);
+
+    for (let i = 0; i < STAR_COUNT; i++) {
+      // 随机分布在球形空间中
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(Math.random() * 2 - 1);
+      const r = 15 + Math.random() * 35;
+
+      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+      positions[i * 3 + 2] = r * Math.cos(phi);
+
+      // 不同大小的星星
+      sizes[i] = 0.5 + Math.random() * 2.5;
+      twinklePhases[i] = Math.random() * Math.PI * 2;
+    }
+
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
+    geo.setAttribute("aPhase", new THREE.BufferAttribute(twinklePhases, 1));
+
+    const starUniforms = {
+      uTime: { value: 0 },
+      uPixel: { value: window.devicePixelRatio },
+    };
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: starUniforms,
+      vertexShader: `
+        attribute float aSize;
+        attribute float aPhase;
+        uniform float uTime;
+        uniform float uPixel;
+        varying float vBrightness;
+
+        void main() {
+          // 闪烁效果
+          float twinkle = 0.6 + 0.4 * sin(uTime * (1.0 + aPhase * 0.5) + aPhase);
+          vBrightness = twinkle;
+
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          float dist = max(1.0, -mvPos.z);
+          gl_PointSize = clamp(aSize * uPixel * 80.0 / dist, 1.0, 6.0);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        varying float vBrightness;
+
+        void main() {
+          vec2 center = gl_PointCoord - 0.5;
+          float dist = length(center);
+          if (dist > 0.5) discard;
+
+          // 柔和的圆形星星
+          float alpha = (1.0 - dist * 2.0) * vBrightness;
+          vec3 color = vec3(0.9, 0.95, 1.0); // 偏蓝白色
+
+          gl_FragColor = vec4(color, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      blending: THREE.AdditiveBlending,
+    });
+
+    const stars = new THREE.Points(geo, mat);
+    stars.renderOrder = 1;
+    sceneRef.current.add(stars);
+    starsRef.current = stars;
+  }, []);
+
   // 歌词状态管理（参考 Mineradio 的 stageLyrics）
   const stageLyricsRef = useRef({
     current: null as THREE.Group | null,
@@ -993,6 +1078,9 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     currentIdx: -1,
     currentText: '',
   });
+
+  // 用 ref 存储函数，避免依赖问题
+  const showStageLineRef = useRef<(text: string, redrawOnly?: boolean) => void>(() => {});
 
   // 创建歌词纹理（完全复制 Mineradio 的 makeLyricMask）
   const createLyricTexture = useCallback((text: string): { texture: THREE.CanvasTexture; width: number; height: number; fontSize: number } => {
@@ -1207,6 +1295,11 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     stageLyrics.current = mesh;
   }, [buildLyricMesh, disposeLyricMesh]);
 
+  // 更新 ref
+  useEffect(() => {
+    showStageLineRef.current = showStageLine;
+  }, [showStageLine]);
+
   // 更新歌词动画（完全复制 Mineradio 的 updateStageLyrics3D）
   const updateLyricsAnimation = useCallback((dt: number) => {
     const stageLyrics = stageLyricsRef.current;
@@ -1268,13 +1361,13 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
       // 检查是否需要更新
       if (stageLyrics.currentIdx !== currentLineIndex) {
         stageLyrics.currentIdx = currentLineIndex;
-        showStageLine(currentLine.text, false);
+        showStageLineRef.current(currentLine.text, false);
       }
     } else {
       // 没有歌词，清除
-      showStageLine('', false);
+      showStageLineRef.current('', false);
     }
-  }, [lyrics, currentLineIndex, showStageLine]);
+  }, [lyrics, currentLineIndex]);
 
   // 处理鼠标拖拽旋转
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
@@ -1321,7 +1414,19 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     if (starRiverRef.current) {
       const mat = starRiverRef.current.material as THREE.ShaderMaterial;
       mat.uniforms.uTime.value += dt;
-      mat.uniforms.uOpacity.value = 0.5;
+      mat.uniforms.uOpacity.value = 0.8;
+    }
+
+    // 更新星空闪烁
+    if (starsRef.current) {
+      const mat = starsRef.current.material as THREE.ShaderMaterial;
+      mat.uniforms.uTime.value += dt;
+    }
+
+    // 更新 bloom 粒子
+    if (bloomParticlesRef.current) {
+      const mat = bloomParticlesRef.current.material as THREE.ShaderMaterial;
+      mat.uniforms.uBloomStrength.value = 1.0;
     }
 
     // 更新歌词动画
@@ -1403,6 +1508,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     });
 
     createStarRiver();
+    createStars();
 
     return () => {
       window.removeEventListener("resize", handleResize);
@@ -1420,6 +1526,10 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
       if (starRiverRef.current) {
         starRiverRef.current.geometry.dispose();
         (starRiverRef.current.material as THREE.ShaderMaterial).dispose();
+      }
+      if (starsRef.current) {
+        starsRef.current.geometry.dispose();
+        (starsRef.current.material as THREE.ShaderMaterial).dispose();
       }
       if (lyricGroupRef.current) {
         while (lyricGroupRef.current.children.length > 0) {
@@ -1452,6 +1562,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     createParticleMaterial,
     createBloomMaterial,
     createStarRiver,
+    createStars,
     animate,
     handleResize,
     handleMouseUp,
