@@ -13,12 +13,10 @@ export function ThemeScript() {
   const code = `(function(){try{
 var d=document.documentElement;
 var m=${JSON.stringify(DEFAULT_MODE)},a=${JSON.stringify(DEFAULT_ACCENT)};
-var raw=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});
-if(raw){var s=JSON.parse(raw).state||{};if(s.mode)m=s.mode;if(s.accent)a=s.accent;}
-var dark=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);
-d.classList.toggle('dark',dark);
+try{var raw=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});if(raw){var s=JSON.parse(raw).state||{};if(s.mode)m=s.mode;if(s.accent)a=s.accent;}}catch(e){}
+try{var dark=m==='dark'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);d.classList.toggle('dark',dark);}catch(e){d.classList.toggle('dark',m==='dark');}
 d.dataset.accent=a;
-}catch(e){}})();`;
+}catch(e){console.warn('ThemeScript error:',e)}})();`;
 
   // 内联同步脚本，必须在 body 首位以尽早执行
   return <script dangerouslySetInnerHTML={{ __html: code }} />;

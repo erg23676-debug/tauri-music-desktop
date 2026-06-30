@@ -4,6 +4,17 @@ import { useEffect, useRef } from "react";
 import { usePlayerStore } from "@/stores/player";
 import { getSongUrl } from "@/lib/tauri/commands";
 
+/** 判断是否在 Tauri 环境中 */
+const isTauri = typeof window !== "undefined" && "__TAURI__" in window;
+
+/** 将原始 URL 转换为代理 URL（仅在 Tauri 环境中） */
+function toProxyUrl(url: string): string {
+  if (!isTauri) return url;
+  // 已经是代理地址，直接返回
+  if (url.includes("127.0.0.1:3030/api/audio")) return url;
+  return `http://127.0.0.1:3030/api/audio?url=${encodeURIComponent(url)}`;
+}
+
 /**
  * 音频控制 hook
  * 管理音频播放、暂停、进度、音量等
@@ -87,11 +98,13 @@ export function useAudio() {
     if (!current.url && current.provider && current.platformId) {
       getSongUrl(current.provider, current.platformId)
         .then((url) => {
+          // Tauri 环境下通过代理服务器播放，避免跨域问题
+          const audioSrc = toProxyUrl(url);
           // 更新当前歌曲的 URL
           usePlayerStore.setState((state) => ({
-            current: state.current ? { ...state.current, url } : null,
+            current: state.current ? { ...state.current, url: audioSrc } : null,
           }));
-          audio.src = url;
+          audio.src = audioSrc;
           audio.load();
           if (isPlaying) {
             audio.play().catch((e) => {
@@ -105,7 +118,8 @@ export function useAudio() {
       return;
     }
 
-    audio.src = current.url;
+    // Tauri 环境下通过代理，开发环境直接使用
+    audio.src = toProxyUrl(current.url);
     audio.load();
 
     if (isPlaying) {

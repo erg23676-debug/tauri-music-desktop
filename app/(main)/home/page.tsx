@@ -8,6 +8,7 @@ import { useUserStore } from "@/stores/user";
 import { usePlayerStore } from "@/stores/player";
 import { type MusicProvider, type SearchSong, searchSongs, getSongUrl } from "@/lib/tauri/commands";
 import { openLoginWindow } from "@/lib/tauri/login-window";
+import { getCoverUrl } from "@/config/env";
 
 /** 登录配置 */
 const LOGIN_CONFIGS: Record<
@@ -220,7 +221,7 @@ export default function HomePage() {
                   <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-md bg-muted">
                     {song.cover ? (
                       <img
-                        src={`http://localhost:3030/api/cover?url=${encodeURIComponent(song.cover)}`}
+                        src={getCoverUrl(song.cover)}
                         alt={song.name}
                         className="h-full w-full object-cover"
                       />

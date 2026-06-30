@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { usePlayerStore } from "@/stores/player";
 import { Play, X } from "lucide-react";
 import { LiquidGlass } from "@/components/ui/LiquidGlass";
+import { getCoverUrl } from "@/config/env";
 import type { Track } from "../types";
 
 /** 格式化时长（毫秒） */
@@ -147,7 +148,7 @@ export function PlayListDrawer({ isOpen, onClose }: PlayListDrawerProps) {
                     <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded bg-muted">
                       {track.cover ? (
                         <img
-                          src={`http://localhost:3030/api/cover?url=${encodeURIComponent(track.cover)}`}
+                          src={getCoverUrl(track.cover)}
                           alt={track.title}
                           className="h-full w-full object-cover"
                         />

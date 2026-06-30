@@ -24,8 +24,6 @@ pub async fn start_server() {
         .await
         .expect("Failed to bind proxy server");
 
-    println!("[proxy] 代理服务器启动在 http://127.0.0.1:3030");
-
     axum::serve(listener, app)
         .await
         .expect("Failed to start proxy server");

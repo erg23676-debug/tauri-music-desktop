@@ -14,6 +14,7 @@ fn greet(name: &str) -> String {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_http::init())
         .setup(|_app| {
             tauri::async_runtime::spawn(proxy::start_server());
             Ok(())

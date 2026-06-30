@@ -16,10 +16,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
-    const mql = window.matchMedia("(prefers-color-scheme: dark)");
 
     const apply = () => {
-      const isDark = mode === "dark" || (mode === "system" && mql.matches);
+      let isDark = mode === "dark";
+      if (mode === "system") {
+        try {
+          isDark = window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? false;
+        } catch {
+          isDark = false;
+        }
+      }
       root.classList.toggle("dark", isDark);
       root.dataset.accent = accent;
     };
@@ -28,8 +34,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     // 仅在跟随系统时，响应系统明暗切换
     if (mode === "system") {
-      mql.addEventListener("change", apply);
-      return () => mql.removeEventListener("change", apply);
+      try {
+        const mql = window.matchMedia("(prefers-color-scheme: dark)");
+        mql.addEventListener("change", apply);
+        return () => mql.removeEventListener("change", apply);
+      } catch {
+        // matchMedia not supported
+      }
     }
   }, [mode, accent]);
 

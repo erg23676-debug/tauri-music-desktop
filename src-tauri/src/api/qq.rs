@@ -30,7 +30,11 @@ pub async fn search(keyword: &str, page: i32, page_size: i32) -> Result<Vec<Sear
 
     logger::api_request(module, "POST", url, &[]);
 
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| format!("[{}] 创建客户端失败: {}", module, e))?;
+
     let response = client
         .post(url)
         .header("Referer", "https://y.qq.com/")
@@ -135,7 +139,11 @@ pub async fn get_song_url(song_mid: &str) -> Result<String, String> {
 
         logger::api_request(module, "POST", url, &[]);
 
-        let client = reqwest::Client::new();
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(10))
+            .build()
+            .map_err(|e| format!("[{}] 创建客户端失败: {}", module, e))?;
+
         let response = client
             .post(url)
             .header("Referer", "https://y.qq.com/")
