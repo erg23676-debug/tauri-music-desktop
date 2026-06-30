@@ -38,14 +38,14 @@ export function LyricsPanel({ visible }: LyricsPanelProps) {
   if (!visible) return null;
 
   return (
-    <div className="absolute right-0 top-0 bottom-0 w-80 flex flex-col pointer-events-auto z-10">
+    <div className="absolute right-0 top-10 bottom-0 w-80 flex flex-col pointer-events-auto z-10">
       {/* 歌词容器 */}
       <div
         ref={containerRef}
-        className="flex-1 overflow-y-auto px-6 py-20"
+        className="flex-1 overflow-y-auto px-6 py-10"
         style={{
-          maskImage: "linear-gradient(transparent, black 15%, black 85%, transparent)",
-          WebkitMaskImage: "linear-gradient(transparent, black 15%, black 85%, transparent)",
+          maskImage: "linear-gradient(transparent, black 10%, black 90%, transparent)",
+          WebkitMaskImage: "linear-gradient(transparent, black 10%, black 90%, transparent)",
         }}
       >
         {lyrics.length > 0 ? (
@@ -54,7 +54,7 @@ export function LyricsPanel({ visible }: LyricsPanelProps) {
               <div
                 key={index}
                 ref={index === currentLineIndex ? activeLineRef : null}
-                className={`text-right transition-all duration-500 cursor-pointer ${
+                className={`text-center transition-all duration-500 cursor-pointer ${
                   index === currentLineIndex
                     ? "text-white text-xl font-semibold"
                     : index < currentLineIndex

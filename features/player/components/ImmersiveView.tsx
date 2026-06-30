@@ -542,10 +542,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
           loadingMistSize = 1.26 + mistBreath * 0.24 + abs(mistRibbon) * 0.14 + glowPick * 0.78;
         }
 
-        // 应用进入动画
-        vec3 centerPos = vec3(0.0, 0.0, 0.0);
-        pos = mix(centerPos, pos, t_enter);
-
+        // 应用进入动画（从当前位置开始，不从中心）
         vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
         float depthSize = 36.0 / max(0.5, -mvPos.z);
         float audioBoost = 1.0 + maxRippleAmp * 0.7 + edgeBoost * 0.55 + uBeat * 0.30 + uBurstAmt * 0.5;
@@ -805,10 +802,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
           pos = position;
         }
 
-        // 应用进入动画
-        vec3 centerPos = vec3(0.0, 0.0, 0.0);
-        pos = mix(centerPos, pos, t_enter);
-
+        // 应用进入动画（从当前位置开始）
         vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
         float depthSize = 36.0 / max(0.5, -mvPos.z);
         float audioBoost = 1.0 + maxRippleAmp * 0.7 + uBeat * 0.30 + uBurstAmt * 0.5;
@@ -977,7 +971,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
 
     const points = new THREE.Points(geo, mat);
     points.renderOrder = 45;
-    points.position.set(0, 0.20, 1.53);
+    points.position.set(-0.8, 0.20, 1.53); // 与其他粒子保持一致的左偏移
     sceneRef.current.add(points);
     starRiverRef.current = points;
   }, []);
@@ -1059,6 +1053,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
 
     const stars = new THREE.Points(geo, mat);
     stars.renderOrder = 1;
+    stars.position.set(-0.8, 0, 0); // 与其他粒子保持一致的左偏移
     sceneRef.current.add(stars);
     starsRef.current = stars;
   }, []);
@@ -1167,6 +1162,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
       const particles = new THREE.Points(geometry, material);
       particles.frustumCulled = false;
       particles.renderOrder = 1;
+      particles.position.x = -0.8; // 向左偏移
       scene.scene.add(particles);
       particlesRef.current = particles;
 
@@ -1174,6 +1170,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
       const bloomParticles = new THREE.Points(geometry, bloomMaterial);
       bloomParticles.frustumCulled = false;
       bloomParticles.renderOrder = 0;
+      bloomParticles.position.x = -0.8; // 向左偏移
       scene.scene.add(bloomParticles);
       bloomParticlesRef.current = bloomParticles;
 
