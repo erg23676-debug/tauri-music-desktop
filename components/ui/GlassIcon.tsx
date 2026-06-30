@@ -32,16 +32,16 @@ export function GlassIcon({
 }: GlassIconProps) {
   // 尺寸映射
   const sizeClasses = {
-    sm: "h-4 w-4",
-    md: "h-5 w-5",
-    lg: "h-6 w-6",
+    sm: "h-3 w-3",
+    md: "h-4 w-4",
+    lg: "h-5 w-5",
   };
 
   // 按钮尺寸映射
   const buttonSizeClasses = {
-    sm: "p-1.5",
-    md: "p-2",
-    lg: "p-2.5",
+    sm: "p-1",
+    md: "p-1.5",
+    lg: "p-2",
   };
 
   return (

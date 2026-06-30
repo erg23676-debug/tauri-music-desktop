@@ -24,7 +24,7 @@ export default function MainLayout({
       <GradientBackdrop />
       <div className="relative z-10 flex flex-1 flex-col overflow-hidden">
         <TitleBar />
-        <main className="flex-1 overflow-auto px-4 pb-24">{children}</main>
+        <main className="flex-1 overflow-auto px-4 pb-16">{children}</main>
         <PlayerContainer />
       </div>
     </div>

@@ -13,10 +13,10 @@ interface TrackInfoProps {
  */
 export function TrackInfo({ track }: TrackInfoProps) {
   return (
-    <div className="min-w-0 max-w-[200px]">
+    <div className="min-w-0 max-w-[120px]">
       {/* 歌曲标题 */}
       <div className="group relative overflow-hidden">
-        <h3 className="truncate text-sm font-semibold glass-text-primary leading-tight">
+        <h3 className="truncate text-xs font-semibold glass-text-primary leading-tight">
           {track.title}
         </h3>
         {/* 长文本滚动提示 */}
@@ -25,7 +25,7 @@ export function TrackInfo({ track }: TrackInfoProps) {
 
       {/* 歌手名称 */}
       <div className="group relative overflow-hidden mt-0.5">
-        <p className="truncate text-xs glass-text-secondary">
+        <p className="truncate text-[10px] glass-text-secondary">
           {track.artist}
         </p>
         {/* 长文本滚动提示 */}

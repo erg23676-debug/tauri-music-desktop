@@ -19,20 +19,20 @@ export function CoverArt({ cover, isPlaying }: CoverArtProps) {
 
   // 默认封面占位图
   const defaultCover = (
-    <div className="flex h-full w-full items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/40">
-      <Music className="h-6 w-6 text-primary/60" />
+    <div className="flex h-full w-full items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-primary/40">
+      <Music className="h-5 w-5 text-primary/60" />
     </div>
   );
 
   return (
-    <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl shadow-lg">
+    <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg shadow-lg">
       {/* 封面图片容器 */}
       <div className="h-full w-full">
         {cover && !imageError ? (
           <img
             src={cover}
             alt="歌曲封面"
-            className="h-full w-full rounded-xl object-cover"
+            className="h-full w-full rounded-lg object-cover"
             onError={() => setImageError(true)}
           />
         ) : (
@@ -42,7 +42,7 @@ export function CoverArt({ cover, isPlaying }: CoverArtProps) {
 
       {/* 播放状态指示器 */}
       {isPlaying && (
-        <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/20">
+        <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/20">
           <div className="flex items-end gap-0.5">
             <div className="h-2 w-0.5 animate-pulse rounded-full bg-white" />
             <div

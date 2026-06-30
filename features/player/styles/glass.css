@@ -21,7 +21,6 @@
 /* 顶部光泽效果 */
 .glass-shine {
   position: relative;
-  overflow: hidden;
 }
 
 .glass-shine::before {
@@ -110,7 +109,7 @@
   border-radius: 50%;
   cursor: pointer;
   transition: all 0.2s ease;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 .dark .glass-icon-button {
@@ -179,8 +178,8 @@
 
 /* 播放按钮 */
 .glass-play-button {
-  width: 56px;
-  height: 56px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -285,9 +284,9 @@
   appearance: none;
   background: white;
   border-radius: 50%;
-  height: 14px;
-  width: 14px;
-  margin-top: -5px;
+  height: 12px;
+  width: 12px;
+  margin-top: -4px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
   transition: transform 0.2s ease;
   opacity: 0;
@@ -310,6 +309,56 @@
 /* 暗色模式滑块 */
 .dark .glass-slider::-webkit-slider-thumb {
   background: var(--primary);
+}
+
+/* 垂直滑块样式 */
+.glass-slider-vertical {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  width: 100px;
+  height: 4px;
+  border-radius: 9999px;
+  transform: rotate(-90deg);
+  transform-origin: center center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.glass-slider-vertical::-webkit-slider-runnable-track {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 9999px;
+  height: 4px;
+}
+
+.dark .glass-slider-vertical::-webkit-slider-runnable-track {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.glass-slider-vertical::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  background: white;
+  border-radius: 50%;
+  height: 12px;
+  width: 12px;
+  margin-top: -4px;
+  margin-left: 0;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s ease;
+}
+
+.dark .glass-slider-vertical::-webkit-slider-thumb {
+  background: var(--primary);
+}
+
+.glass-slider-vertical:hover::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+
+.glass-slider-vertical:active::-webkit-slider-thumb {
+  transform: scale(0.9);
 }
 
 /* 列表项样式 */
