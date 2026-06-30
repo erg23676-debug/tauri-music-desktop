@@ -4,8 +4,8 @@ import { useEffect, useRef, useCallback } from "react";
 import * as THREE from "three";
 import gsap from "gsap";
 import { usePlayerStore } from "@/stores/player";
-import { useLyrics } from "@/features/player/hooks/useLyrics";
 import { X } from "lucide-react";
+import { LyricsPanel } from "./LyricsPanel";
 
 interface ImmersiveViewProps {
   visible: boolean;
@@ -28,7 +28,6 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
   const bloomParticlesRef = useRef<THREE.Points | null>(null);
   const starRiverRef = useRef<THREE.Points | null>(null);
   const starsRef = useRef<THREE.Points | null>(null);
-  const lyricGroupRef = useRef<THREE.Group | null>(null);
 
   // 鼠标拖拽旋转状态
   const isDraggingRef = useRef(false);
@@ -37,7 +36,6 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
   const targetRotationRef = useRef({ x: 0, y: 0 });
 
   const { current, currentTime, isPlaying } = usePlayerStore();
-  const { lyrics, currentLineIndex, updateCurrentLine } = useLyrics();
 
   // 粒子网格大小（提高分辨率）
   const GRID_SIZE = 300;
@@ -93,12 +91,6 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     const camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
     camera.position.z = 5;
     cameraRef.current = camera;
-
-    // 创建歌词组
-    const lyricGroup = new THREE.Group();
-    lyricGroup.renderOrder = 38;
-    scene.add(lyricGroup);
-    lyricGroupRef.current = lyricGroup;
 
     return { renderer, scene, camera };
   }, []);
@@ -1071,304 +1063,6 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     starsRef.current = stars;
   }, []);
 
-  // 歌词状态管理（参考 Mineradio 的 stageLyrics）
-  const stageLyricsRef = useRef({
-    current: null as THREE.Group | null,
-    outgoing: [] as THREE.Group[],
-    currentIdx: -1,
-    currentText: '',
-  });
-
-  // 用 ref 存储函数，避免依赖问题
-  const showStageLineRef = useRef<(text: string, redrawOnly?: boolean) => void>(() => {});
-
-  // 创建歌词纹理（完全复制 Mineradio 的 makeLyricMask）
-  const createLyricTexture = useCallback((text: string): { texture: THREE.CanvasTexture; width: number; height: number; fontSize: number } => {
-    const canvas = document.createElement("canvas");
-    const W = 2048;
-    const H = 384;
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext("2d")!;
-
-    ctx.clearRect(0, 0, W, H);
-
-    let fontSize = 128;
-    const maxWidth = W - 190;
-    ctx.font = `bold ${fontSize}px 'PingFang SC', 'Microsoft YaHei', sans-serif`;
-
-    while (ctx.measureText(text).width > maxWidth && fontSize > 42) {
-      fontSize -= 4;
-      ctx.font = `bold ${fontSize}px 'PingFang SC', 'Microsoft YaHei', sans-serif`;
-    }
-
-    const textWidth = ctx.measureText(text).width;
-
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.font = `bold ${fontSize}px 'PingFang SC', 'Microsoft YaHei', sans-serif`;
-
-    ctx.shadowColor = "rgba(168, 246, 255, 0.8)";
-    ctx.shadowBlur = 30;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(text, W / 2, H / 2);
-
-    ctx.shadowColor = "rgba(143, 233, 255, 0.6)";
-    ctx.shadowBlur = 50;
-    ctx.fillText(text, W / 2, H / 2);
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.minFilter = THREE.LinearFilter;
-    texture.magFilter = THREE.LinearFilter;
-    texture.generateMipmaps = false;
-
-    return { texture, width: textWidth / W, height: fontSize / H, fontSize };
-  }, []);
-
-  // 释放歌词 Mesh（完全复制 Mineradio 的 disposeLyricMesh）
-  const disposeLyricMesh = useCallback((mesh: THREE.Group | null) => {
-    if (!mesh) return;
-    mesh.traverse((obj) => {
-      if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
-        obj.geometry.dispose();
-        if (Array.isArray(obj.material)) {
-          obj.material.forEach((m) => m.dispose());
-        } else {
-          obj.material.dispose();
-        }
-      }
-    });
-  }, []);
-
-  // 创建歌词 Mesh（完全复制 Mineradio 的 buildLyricMesh）
-  const buildLyricMesh = useCallback((text: string) => {
-    const { texture, width, height, fontSize } = createLyricTexture(text);
-
-    const worldW = 6.10;
-    const worldH = worldW * height;
-    const textWorldW = worldW * width;
-
-    const group = new THREE.Group();
-    group.renderOrder = 42;
-    group.position.set((Math.random() - 0.5) * 0.08, 0.20, 1.46);
-    group.scale.setScalar(0.96);
-    group.userData = {
-      age: 0,
-      state: 'in',
-      lastLyricProgress: -1,
-      floatSeed: Math.random() * 100,
-    };
-
-    // 文字 Mesh
-    const textGeo = new THREE.PlaneGeometry(worldW, worldH, 1, 1);
-    const textMat = new THREE.MeshBasicMaterial({
-      map: texture,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      depthTest: false,
-      side: THREE.DoubleSide,
-    });
-    const textMesh = new THREE.Mesh(textGeo, textMat);
-    textMesh.renderOrder = 43;
-    group.add(textMesh);
-
-    // 发光 Mesh
-    const glowMat = new THREE.MeshBasicMaterial({
-      map: texture,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      depthTest: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      color: new THREE.Color(0x9cffdf),
-    });
-    const glowMesh = new THREE.Mesh(new THREE.PlaneGeometry(worldW * 1.1, worldH * 1.2, 1, 1), glowMat);
-    glowMesh.renderOrder = 41;
-    glowMesh.position.set(0, 0, -0.02);
-    group.add(glowMesh);
-
-    // 粒子火花
-    const sparkCount = 132;
-    const sparkGeo = new THREE.BufferGeometry();
-    const sparkPos = new Float32Array(sparkCount * 3);
-    const sparkSeed = new Float32Array(sparkCount);
-    for (let i = 0; i < sparkCount; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const ring = 0.78 + Math.pow(Math.random(), 1.45) * 0.58;
-      const rx = textWorldW * (0.50 + Math.random() * 0.22) + 0.10;
-      const ry = worldH * (0.42 + Math.random() * 0.22) + 0.08;
-      sparkPos[i * 3] = Math.cos(angle) * rx * ring + (Math.random() - 0.5) * textWorldW * 0.12;
-      sparkPos[i * 3 + 1] = Math.sin(angle) * ry * ring + (Math.random() - 0.5) * worldH * 0.14;
-      sparkPos[i * 3 + 2] = (Math.random() - 0.5) * 0.24;
-      sparkSeed[i] = Math.random() * 1000;
-    }
-    sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
-    sparkGeo.setAttribute("seed", new THREE.BufferAttribute(sparkSeed, 1));
-
-    const sparkMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uSize: { value: 0.052 },
-        uOpacity: { value: 0 },
-        uColor: { value: new THREE.Color(0xfff7d2) },
-      },
-      vertexShader: `
-        attribute float seed;
-        uniform float uSize;
-        varying float vSeed;
-        void main() {
-          vSeed = seed;
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          float jitter = 0.58 + fract(sin(seed * 19.17) * 43758.5453) * 1.18;
-          gl_PointSize = uSize * jitter * 120.0 / max(0.35, -mv.z);
-          gl_Position = projectionMatrix * mv;
-        }
-      `,
-      fragmentShader: `
-        uniform float uOpacity;
-        uniform vec3 uColor;
-        varying float vSeed;
-        void main() {
-          vec2 center = gl_PointCoord - 0.5;
-          float dist = length(center);
-          if (dist > 0.5) discard;
-          float alpha = (1.0 - dist * 2.0) * uOpacity;
-          gl_FragColor = vec4(uColor, alpha);
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-      depthTest: false,
-      blending: THREE.AdditiveBlending,
-    });
-
-    const sparks = new THREE.Points(sparkGeo, sparkMat);
-    sparks.renderOrder = 45;
-    group.add(sparks);
-
-    // 存储材质引用
-    group.userData.textMat = textMat;
-    group.userData.glowMat = glowMat;
-    group.userData.sparkMat = sparkMat;
-
-    // 进入动画
-    gsap.fromTo(group.scale, { x: 0.7, y: 0.7, z: 1 }, { x: 1, y: 1, z: 1, duration: 0.9, ease: "back.out(1.8)" });
-    gsap.fromTo(group.rotation, { x: 0.3, y: -0.3 }, { x: 0, y: 0, duration: 0.9, ease: "power2.out" });
-    gsap.fromTo(textMat, { opacity: 0 }, { opacity: 1, duration: 0.5 });
-    gsap.fromTo(glowMat, { opacity: 0 }, { opacity: 0.3, duration: 0.7 });
-    gsap.fromTo(sparkMat.uniforms.uOpacity, { value: 0 }, { value: 0.6, duration: 0.8 });
-
-    return group;
-  }, [createLyricTexture]);
-
-  // 显示歌词行（完全复制 Mineradio 的 showStageLine）
-  const showStageLine = useCallback((text: string, redrawOnly: boolean = false) => {
-    if (!lyricGroupRef.current) return;
-
-    const stageLyrics = stageLyricsRef.current;
-
-    if (!text) {
-      // 清除歌词
-      disposeLyricMesh(stageLyrics.current);
-      stageLyrics.current = null;
-      stageLyrics.currentIdx = -1;
-      stageLyrics.currentText = '';
-      while (stageLyrics.outgoing.length) {
-        disposeLyricMesh(stageLyrics.outgoing.pop()!);
-      }
-      return;
-    }
-
-    if (redrawOnly && stageLyrics.current) {
-      disposeLyricMesh(stageLyrics.current);
-      stageLyrics.current = null;
-    } else if (stageLyrics.current) {
-      stageLyrics.current.userData.state = 'out';
-      stageLyrics.current.userData.age = 0;
-      stageLyrics.outgoing.push(stageLyrics.current);
-    }
-
-    stageLyrics.currentText = text;
-    const mesh = buildLyricMesh(text);
-    lyricGroupRef.current.add(mesh);
-    stageLyrics.current = mesh;
-  }, [buildLyricMesh, disposeLyricMesh]);
-
-  // 更新 ref
-  useEffect(() => {
-    showStageLineRef.current = showStageLine;
-  }, [showStageLine]);
-
-  // 更新歌词动画（完全复制 Mineradio 的 updateStageLyrics3D）
-  const updateLyricsAnimation = useCallback((dt: number) => {
-    const stageLyrics = stageLyricsRef.current;
-    if (!stageLyrics.current && stageLyrics.outgoing.length === 0) return;
-
-    const t = uniformsRef.current?.uTime.value || 0;
-
-    // 更新当前歌词
-    if (stageLyrics.current) {
-      const mesh = stageLyrics.current;
-      mesh.userData.age += dt;
-
-      // 浮动动画
-      const floatSeed = mesh.userData.floatSeed;
-      const breath = Math.sin(t * 0.42 + floatSeed * 0.093);
-      mesh.position.y = 0.20 + breath * 0.02;
-
-      // 旋转动画
-      mesh.rotation.x = Math.sin(t * 0.34 + floatSeed * 0.071) * 0.02;
-      mesh.rotation.y = Math.sin(t * 0.28 + floatSeed * 0.053) * 0.02;
-    }
-
-    // 更新退出中的歌词
-    for (let i = stageLyrics.outgoing.length - 1; i >= 0; i--) {
-      const mesh = stageLyrics.outgoing[i];
-      mesh.userData.age += dt;
-
-      if (mesh.userData.age > 0.7) {
-        // 退出动画完成，移除
-        disposeLyricMesh(mesh);
-        if (mesh.parent) mesh.parent.remove(mesh);
-        stageLyrics.outgoing.splice(i, 1);
-      } else {
-        // 退出动画
-        const progress = mesh.userData.age / 0.7;
-        const textMat = mesh.userData.textMat;
-        const glowMat = mesh.userData.glowMat;
-        const sparkMat = mesh.userData.sparkMat;
-
-        if (textMat) textMat.opacity = 1 - progress;
-        if (glowMat) glowMat.opacity = 0.3 * (1 - progress);
-        if (sparkMat) sparkMat.uniforms.uOpacity.value = 0.6 * (1 - progress);
-
-        mesh.position.y += 0.01;
-        mesh.rotation.x -= 0.01;
-      }
-    }
-  }, [disposeLyricMesh]);
-
-  // 更新歌词显示（参考 Mineradio 的歌词更新逻辑）
-  const updateLyrics = useCallback(() => {
-    if (!lyricGroupRef.current) return;
-
-    const stageLyrics = stageLyricsRef.current;
-
-    if (lyrics.length > 0 && currentLineIndex >= 0 && currentLineIndex < lyrics.length) {
-      const currentLine = lyrics[currentLineIndex];
-
-      // 检查是否需要更新
-      if (stageLyrics.currentIdx !== currentLineIndex) {
-        stageLyrics.currentIdx = currentLineIndex;
-        showStageLineRef.current(currentLine.text, false);
-      }
-    } else {
-      // 没有歌词，清除
-      showStageLineRef.current('', false);
-    }
-  }, [lyrics, currentLineIndex]);
-
   // 处理鼠标拖拽旋转
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     isDraggingRef.current = true;
@@ -1429,9 +1123,6 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
       mat.uniforms.uBloomStrength.value = 1.0;
     }
 
-    // 更新歌词动画
-    updateLyricsAnimation(dt);
-
     rotationRef.current.x += (targetRotationRef.current.x - rotationRef.current.x) * 0.1;
     rotationRef.current.y += (targetRotationRef.current.y - rotationRef.current.y) * 0.1;
 
@@ -1445,7 +1136,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     }
 
     rendererRef.current.render(sceneRef.current, cameraRef.current);
-  }, [updateLyricsAnimation]);
+  }, []);
 
   // 处理窗口大小变化
   const handleResize = useCallback(() => {
@@ -1456,20 +1147,6 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     cameraRef.current.aspect = width / height;
     cameraRef.current.updateProjectionMatrix();
   }, []);
-
-  // 更新当前歌词行
-  useEffect(() => {
-    if (visible && isPlaying) {
-      updateCurrentLine(currentTime);
-    }
-  }, [visible, currentTime, isPlaying, updateCurrentLine]);
-
-  // 更新歌词显示
-  useEffect(() => {
-    if (visible) {
-      updateLyrics();
-    }
-  }, [visible, currentLineIndex, updateLyrics]);
 
   // 初始化
   useEffect(() => {
@@ -1530,22 +1207,6 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
       if (starsRef.current) {
         starsRef.current.geometry.dispose();
         (starsRef.current.material as THREE.ShaderMaterial).dispose();
-      }
-      if (lyricGroupRef.current) {
-        while (lyricGroupRef.current.children.length > 0) {
-          const child = lyricGroupRef.current.children[0];
-          lyricGroupRef.current.remove(child);
-          child.traverse((obj) => {
-            if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
-              obj.geometry.dispose();
-              if (Array.isArray(obj.material)) {
-                obj.material.forEach((m) => m.dispose());
-              } else {
-                obj.material.dispose();
-              }
-            }
-          });
-        }
       }
       if (rendererRef.current) {
         rendererRef.current.dispose();
@@ -1619,6 +1280,9 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
           </div>
         </div>
       )}
+
+      {/* 歌词面板 */}
+      <LyricsPanel visible={visible} />
     </div>
   );
 }

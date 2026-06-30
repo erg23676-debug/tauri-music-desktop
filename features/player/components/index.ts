@@ -8,3 +8,4 @@ export { ParticleTransition } from "./ParticleTransition";
 export { LyricsView } from "./LyricsView";
 export { ParticleLyricsView } from "./ParticleLyricsView";
 export { ImmersiveView } from "./ImmersiveView";
+export { LyricsPanel } from "./LyricsPanel";
