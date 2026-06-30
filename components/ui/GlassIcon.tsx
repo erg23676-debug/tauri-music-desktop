@@ -15,6 +15,8 @@ interface GlassIconProps {
   onClick?: () => void;
   /** 标题 */
   title?: string;
+  /** 是否禁用 */
+  disabled?: boolean;
 }
 
 /**
@@ -29,6 +31,7 @@ export function GlassIcon({
   className = "",
   onClick,
   title,
+  disabled = false,
 }: GlassIconProps) {
   // 尺寸映射
   const sizeClasses = {
@@ -48,9 +51,11 @@ export function GlassIcon({
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={`
         glass-icon-button ${buttonSizeClasses[size]}
         ${active ? "glass-icon-active" : "glass-icon-default"}
+        ${disabled ? "opacity-50 cursor-not-allowed" : ""}
         ${className}
       `}
       title={title}

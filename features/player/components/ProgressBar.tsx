@@ -15,6 +15,8 @@ export function ProgressBar() {
   const progressRef = useRef<HTMLDivElement>(null);
   const dragProgressRef = useRef(0);
 
+  const hasTrack = !!current;
+
   // 格式化时间
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -32,12 +34,14 @@ export function ProgressBar() {
 
   // 处理进度条点击
   const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!hasTrack) return;
     const newProgress = calculateProgress(e.clientX);
     seekTo(newProgress);
   };
 
   // 处理拖拽开始
   const handleDragStart = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!hasTrack) return;
     const newProgress = calculateProgress(e.clientX);
     setDragProgress(newProgress);
     dragProgressRef.current = newProgress;
@@ -70,10 +74,15 @@ export function ProgressBar() {
 
   return (
     <div className="flex items-center select-none">
+      {/* 当前时间 - 左侧 */}
+      <span className="mr-3 text-[10px] text-muted-foreground">
+        {formatTime(currentTime)}
+      </span>
+
       {/* 进度条容器 */}
       <div
         ref={progressRef}
-        className="glass-progress flex-1 cursor-pointer group select-none"
+        className={`glass-progress flex-1 select-none ${hasTrack ? "cursor-pointer group" : "cursor-not-allowed opacity-50"}`}
         onClick={handleProgressClick}
         onMouseDown={handleDragStart}
       >

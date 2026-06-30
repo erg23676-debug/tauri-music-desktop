@@ -1,6 +1,7 @@
 mod api;
 mod commands;
 mod cookie;
+mod proxy;
 mod utils;
 
 /// 测试命令
@@ -13,6 +14,10 @@ fn greet(name: &str) -> String {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .setup(|_app| {
+            tauri::async_runtime::spawn(proxy::start_server());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             greet,
             commands::auth::save_cookie,
@@ -21,7 +26,9 @@ pub fn run() {
             commands::auth::close_login_window,
             commands::user::get_user_info,
             commands::user::get_all_user_infos,
-            commands::user::logout
+            commands::user::logout,
+            commands::search::search_songs,
+            commands::search::get_song_url
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePlayerStore } from "@/stores/player";
+import { getSongUrl } from "@/lib/tauri/commands";
 
 /**
  * 音频控制 hook
@@ -16,10 +17,12 @@ export function useAudio() {
     isMuted,
     isSeeking,
     progress,
+    needReplay,
     setProgress,
     setBuffered,
     setCurrentTime,
     setDuration,
+    setNeedReplay,
     playNext,
   } = usePlayerStore();
 
@@ -76,13 +79,35 @@ export function useAudio() {
     if (!audioRef.current || !current) return;
 
     const audio = audioRef.current;
+
+    // 如果 URL 为空但有平台信息，先获取 URL
+    if (!current.url && current.provider && current.platformId) {
+      getSongUrl(current.provider, current.platformId)
+        .then((url) => {
+          // 更新当前歌曲的 URL
+          usePlayerStore.setState((state) => ({
+            current: state.current ? { ...state.current, url } : null,
+          }));
+          audio.src = url;
+          audio.load();
+          if (isPlaying) {
+            audio.play().catch(console.error);
+          }
+        })
+        .catch((error) => {
+          console.error("获取播放链接失败:", error);
+        });
+      return;
+    }
+
     audio.src = current.url;
     audio.load();
 
     if (isPlaying) {
       audio.play().catch(console.error);
     }
-  }, [current, isPlaying]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current]);
 
   // 播放/暂停控制
   useEffect(() => {
@@ -111,4 +136,14 @@ export function useAudio() {
     const seekTime = (progress / 100) * audioRef.current.duration;
     audioRef.current.currentTime = seekTime;
   }, [isSeeking, progress]);
+
+  // 单曲循环：重新播放
+  useEffect(() => {
+    if (!audioRef.current || !needReplay) return;
+
+    const audio = audioRef.current;
+    audio.currentTime = 0;
+    audio.play().catch(console.error);
+    setNeedReplay(false);
+  }, [needReplay, setNeedReplay]);
 }

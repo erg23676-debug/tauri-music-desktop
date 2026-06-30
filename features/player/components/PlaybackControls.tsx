@@ -14,8 +14,10 @@ import { GlassIcon } from "@/components/ui";
  * 包含播放/暂停、上一首、下一首按钮
  */
 export function PlaybackControls() {
-  const { isPlaying, toggle, playNext, playPrevious } =
+  const { current, isPlaying, toggle, playNext, playPrevious } =
     usePlayerStore();
+
+  const hasTrack = !!current;
 
   return (
     <div className="flex items-center gap-1">
@@ -24,6 +26,7 @@ export function PlaybackControls() {
         icon={SkipBack}
         size="md"
         onClick={playPrevious}
+        disabled={!hasTrack}
         title="上一首"
       />
 
@@ -31,7 +34,8 @@ export function PlaybackControls() {
       <button
         type="button"
         onClick={toggle}
-        className="glass-play-button"
+        disabled={!hasTrack}
+        className="glass-play-button disabled:opacity-50 disabled:cursor-not-allowed"
         title={isPlaying ? "暂停" : "播放"}
       >
         {isPlaying ? (
@@ -46,6 +50,7 @@ export function PlaybackControls() {
         icon={SkipForward}
         size="md"
         onClick={playNext}
+        disabled={!hasTrack}
         title="下一首"
       />
     </div>

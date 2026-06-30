@@ -32,6 +32,8 @@ interface PlayerState {
   duration: number;
   /** 是否正在 seek */
   isSeeking: boolean;
+  /** 是否需要重新播放 */
+  needReplay: boolean;
 
   play: (track: Track) => void;
   pause: () => void;
@@ -51,6 +53,8 @@ interface PlayerState {
   setDuration: (duration: number) => void;
   seekTo: (progress: number) => void;
   setIsSeeking: (isSeeking: boolean) => void;
+  replay: () => void;
+  setNeedReplay: (needReplay: boolean) => void;
 }
 
 export const usePlayerStore = create<PlayerState>((set, get) => ({
@@ -66,6 +70,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   currentTime: 0,
   duration: 0,
   isSeeking: false,
+  needReplay: false,
 
   play: (track) => {
     const { current, history } = get();
@@ -81,13 +86,17 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   clearQueue: () => set({ queue: [] }),
   playNext: () => {
     const { current, queue, playMode } = get();
-    if (!current || queue.length === 0) return;
+    if (!current || queue.length === 0) {
+      // 队列为空，停止播放
+      set({ isPlaying: false, progress: 0, currentTime: 0 });
+      return;
+    }
 
     const currentIndex = queue.findIndex((t) => t.id === current.id);
 
     if (playMode === "单曲循环") {
       // 单曲循环：重新播放当前歌曲
-      set({ progress: 0, currentTime: 0 });
+      get().replay();
       return;
     }
 
@@ -105,6 +114,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const nextTrack = queue[nextIndex];
     if (nextTrack) {
       get().play(nextTrack);
+    } else {
+      set({ isPlaying: false, progress: 0, currentTime: 0 });
     }
   },
   playPrevious: () => {
@@ -115,7 +126,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
     if (playMode === "单曲循环") {
       // 单曲循环：重新播放当前歌曲
-      set({ progress: 0, currentTime: 0 });
+      get().replay();
       return;
     }
 
@@ -136,6 +147,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }
   },
   setPlayMode: (playMode) => set({ playMode }),
+  replay: () => {
+    set({ progress: 0, currentTime: 0, needReplay: true });
+  },
+  setNeedReplay: (needReplay) => set({ needReplay }),
   setVolume: (volume) => set({ volume, isMuted: volume === 0 }),
   toggleMute: () =>
     set((s) => ({

@@ -62,3 +62,45 @@ export function getAllUserInfos(): Promise<Record<MusicProvider, UserInfo>> {
 export function logout(provider: MusicProvider): Promise<void> {
   return invoke("logout", { provider });
 }
+
+// ========== 搜索相关命令 ==========
+
+/** 搜索结果歌曲 */
+export interface SearchSong {
+  id: string;
+  name: string;
+  artist: string;
+  album: string;
+  cover: string;
+  duration: number;
+  provider: string;
+  platform_id: string;
+}
+
+/**
+ * 搜索歌曲（聚合 QQ 音乐和网易云音乐）
+ * @param keyword - 搜索关键词
+ * @param page - 页码，默认 1
+ * @param pageSize - 每页数量，默认 20
+ * @returns 搜索结果列表
+ */
+export function searchSongs(
+  keyword: string,
+  page?: number,
+  pageSize?: number,
+): Promise<SearchSong[]> {
+  return invoke("search_songs", { keyword, page, pageSize });
+}
+
+/**
+ * 获取播放链接
+ * @param provider - 平台标识："qq" | "netease"
+ * @param platformId - 平台内的歌曲 ID
+ * @returns 播放链接 URL
+ */
+export function getSongUrl(
+  provider: string,
+  platformId: string,
+): Promise<string> {
+  return invoke("get_song_url", { provider, platformId });
+}

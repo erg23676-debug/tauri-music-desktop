@@ -10,4 +10,8 @@ export interface Track {
   /** 时长（秒），可选 */
   duration?: number;
   cover?: string;
+  /** 平台标识：qq | netease */
+  provider?: string;
+  /** 平台内的歌曲 ID */
+  platformId?: string;
 }
