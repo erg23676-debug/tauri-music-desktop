@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KTV 歌词逐字精准高亮 Demo</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #0a0a0c;
+            color: #fff;
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .lyrics-container {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        /* 歌词行容器 */
+        .lyric-line {
+            font-size: 42px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            display: inline-flex;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        /* 每个单字的包裹块：核心是把亮色层叠在暗色层正上方 */
+        .word-box {
+            position: relative;
+            display: inline-block;
+            color: rgba(255, 255, 255, 0.25); /* 底层：未播放到的暗色文字 */
+            user-select: none;
+        }
+
+        /* 顶层：高亮色文字 */
+        .word-box::after {
+            content: attr(data-word); /* 读取 data-word 属性填充文字 */
+            position: absolute;
+            top: 0;
+            left: 0;
+            color: #12f7ff; /* 经典高亮青蓝色 */
+            text-shadow: 0 0 12px rgba(18, 247, 255, 0.6);
+            overflow: hidden;
+            
+            /* 初始状态宽度为 0%，完全隐藏 */
+            width: 0%; 
+            white-space: nowrap;
+            
+            /* 渐变过渡动画，速度由 JS 动态传参决定 */
+            transition: width var(--duration, 0.4s) linear;
+        }
+
+        /* 激活状态：当激活 .active 类时，高亮层宽度平滑变 100% */
+        .word-box.active::after {
+            width: 100%;
+        }
+
+        /* 控制面板 */
+        .controls {
+            margin-top: 30px;
+        }
+        button {
+            background: #12f7ff;
+            color: #000;
+            border: none;
+            padding: 10px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 20px;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(18, 247, 255, 0.4);
+            transition: all 0.2s;
+        }
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 25px rgba(18, 247, 255, 0.8);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="lyrics-container">
+        <!-- 每一句歌词 -->
+        <div class="lyric-line" id="lyricLine">
+            <!-- 结构由 JS 自动生成 -->
+        </div>
+    </div>
+
+    <div class="controls">
+        <button id="playBtn" onclick="playLyrics()">点击播放歌词</button>
+    </div>
+
+    <script>
+        // 模拟 KTV 的歌词数据（歌词文本 & 每个字的拉音持续时间/毫秒）
+        const lyricData = [
+            { char: "这", dur: 350 },
+            { char: "一", dur: 200 },
+            { char: "刻", dur: 500 },
+            { char: "孤", dur: 400 },
+            { char: "单", dur: 400 },
+            { char: "开", dur: 300 },
+            { char: "始", dur: 300 },
+            { char: "发", dur: 600 },
+            { char: "酵", dur: 900 }
+        ];
+
+        const container = document.getElementById('lyricLine');
+        const playBtn = document.getElementById('playBtn');
+        let isPlaying = false;
+
+        // 初始化：将歌词拆解并渲染到页面中
+        function initLyrics() {
+            container.innerHTML = '';
+            lyricData.forEach(item => {
+                const span = document.createElement('span');
+                span.className = 'word-box';
+                span.innerText = item.char;
+                span.setAttribute('data-word', item.char); 
+                container.appendChild(span);
+            });
+        }
+
+        // 模拟高亮播放逻辑
+        async function playLyrics() {
+            if (isPlaying) return; // 防止重复点击
+            isPlaying = true;
+            playBtn.disabled = true;
+            playBtn.style.opacity = '0.5';
+
+            initLyrics(); // 重置文字状态
+            const wordNodes = container.querySelectorAll('.word-box');
+
+            // 逐字遍历，按配置的时间依次点亮
+            for (let i = 0; i < lyricData.length; i++) {
+                const node = wordNodes[i];
+                const duration = lyricData[i].dur;
+
+                // 动态改变该字的 transition 持续时间，匹配拉音长度
+                node.style.setProperty('--duration', (duration / 1000) + 's');
+                
+                // 触发 CSS 宽度变化（0% -> 100%）
+                node.classList.add('active');
+
+                // 等待当前字的高亮动画完全播完，再进入下一个字
+                await new Promise(resolve => setTimeout(resolve, duration));
+            }
+
+            // 播放完毕恢复按钮状态
+            isPlaying = false;
+            playBtn.disabled = false;
+            playBtn.style.opacity = '1';
+        }
+
+        // 页面首次载入
+        window.onload = initLyrics;
+    </script>
+</body>
+</html>

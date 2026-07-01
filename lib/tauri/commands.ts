@@ -108,9 +108,20 @@ export function getSongUrl(
 // ========== 歌词相关命令 ==========
 
 /** 歌词行 */
+export interface LyricWord {
+  t: number;  // 开始时间（秒）
+  d: number;  // 持续时间（秒）
+  text: string;  // 文本
+  c0: number;  // 起始字符索引
+  c1: number;  // 结束字符索引
+}
+
 export interface LyricLine {
   time: number;
   text: string;
+  duration: number;  // 持续时间（秒）
+  words: LyricWord[];  // 逐字数据
+  char_count: number;  // 字符总数
 }
 
 /**

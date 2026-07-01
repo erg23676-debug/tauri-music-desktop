@@ -138,8 +138,10 @@ export function useAudio() {
     const audio = audioRef.current;
 
     // 音频事件监听 - 同步到 store
-    const handleTimeUpdate = () => {
-      if (audio.duration) {
+    // 使用 requestAnimationFrame 高频更新 currentTime
+    let animFrameId: number;
+    const updateTime = () => {
+      if (audio.duration && !audio.paused) {
         setProgress((audio.currentTime / audio.duration) * 100);
         setCurrentTime(audio.currentTime);
 
@@ -147,6 +149,15 @@ export function useAudio() {
         if (audio.currentTime > 0) {
           resetFailCount();
         }
+      }
+      animFrameId = requestAnimationFrame(updateTime);
+    };
+
+    const handleTimeUpdate = () => {
+      // timeupdate 作为备用，主要靠 requestAnimationFrame
+      if (audio.duration) {
+        setProgress((audio.currentTime / audio.duration) * 100);
+        setCurrentTime(audio.currentTime);
       }
     };
 
@@ -177,29 +188,15 @@ export function useAudio() {
       }
     };
 
-    // 添加加载开始事件
-    audio.addEventListener("loadstart", () => {
-      // 音频开始加载
-    });
-
-    // 添加可以播放事件
-    audio.addEventListener("canplay", () => {
-      // 音频可以播放
-    });
-
-    // 添加加载完成事件
-    audio.addEventListener("loadeddata", () => {
-      // 音频数据已加载
-    });
-
-    // 添加播放事件
+    // 添加播放事件 - 启动高频更新
     audio.addEventListener("play", () => {
-      // 音频开始播放
+      cancelAnimationFrame(animFrameId);
+      animFrameId = requestAnimationFrame(updateTime);
     });
 
-    // 添加暂停事件
+    // 添加暂停事件 - 停止高频更新
     audio.addEventListener("pause", () => {
-      // 音频暂停
+      cancelAnimationFrame(animFrameId);
     });
 
     audio.addEventListener("timeupdate", handleTimeUpdate);
@@ -209,6 +206,7 @@ export function useAudio() {
     audio.addEventListener("progress", handleProgress);
 
     return () => {
+      cancelAnimationFrame(animFrameId);
       audio.removeEventListener("timeupdate", handleTimeUpdate);
       audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
       audio.removeEventListener("ended", handleEnded);
