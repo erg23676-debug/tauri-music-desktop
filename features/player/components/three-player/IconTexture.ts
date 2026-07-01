@@ -48,14 +48,6 @@ export function createIconTexture(
   canvas.width = canvasSize;
   canvas.height = canvasSize;
 
-  // 背景
-  if (backgroundColor !== "transparent") {
-    ctx.fillStyle = backgroundColor;
-    ctx.beginPath();
-    ctx.arc(canvasSize / 2, canvasSize / 2, canvasSize / 2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
   // 绘制图标
   ctx.fillStyle = color;
   ctx.strokeStyle = color;
@@ -79,6 +71,7 @@ export function createIconTexture(
   texture.minFilter = THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
+  texture.premultiplyAlpha = false;
 
   return texture;
 }

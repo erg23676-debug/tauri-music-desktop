@@ -37,14 +37,14 @@ export class Button3D {
 
     // 创建正常状态纹理
     this.normalTexture = createIconTexture(iconName, {
-      size: 64,
-      color: "rgba(255, 255, 255, 0.8)",
+      size: 256,
+      color: "#ffffff",
     });
 
     // 创建hover状态纹理（如果有指定不同的图标）
     if (hoverIconName) {
       this.hoverTexture = createIconTexture(hoverIconName, {
-        size: 64,
+        size: 256,
         color: "#ffffff",
       });
     }
@@ -54,7 +54,7 @@ export class Button3D {
     const material = new THREE.MeshBasicMaterial({
       map: this.normalTexture,
       side: THREE.DoubleSide,
-      depthTest: false,
+      transparent: true,
     });
 
     this.mesh = new THREE.Mesh(geometry, material);
@@ -82,6 +82,7 @@ export class Button3D {
     if (this.isHovered === hovered) return;
 
     this.isHovered = hovered;
+    this.mesh.userData._isHovered = hovered;
     this.onHoverCallback?.(hovered);
 
     const material = this.mesh.material as THREE.MeshBasicMaterial;
@@ -123,13 +124,13 @@ export class Button3D {
    */
   updateIcon(iconName: IconName, hoverIconName?: IconName): void {
     this.normalTexture = createIconTexture(iconName, {
-      size: 64,
-      color: "rgba(255, 255, 255, 0.8)",
+      size: 256,
+      color: "#ffffff",
     });
 
     if (hoverIconName) {
       this.hoverTexture = createIconTexture(hoverIconName, {
-        size: 64,
+        size: 256,
         color: "#ffffff",
       });
     } else {

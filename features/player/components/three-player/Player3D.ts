@@ -47,8 +47,8 @@ export class Player3D {
 
   // 布局参数
   private readonly PANEL_WIDTH = 6;
-  private readonly BUTTON_SIZE = 0.35;
-  private readonly PROGRESS_WIDTH = 3;
+  private readonly BUTTON_SIZE = 0.4;
+  private readonly PROGRESS_WIDTH = 2.8;
   private readonly PROGRESS_HEIGHT = 0.05;
 
   // 回调函数
@@ -65,16 +65,16 @@ export class Player3D {
       height: this.PROGRESS_HEIGHT,
       onSeek: options.onSeek,
     });
-    this.progressBar.setPosition(0.3, 0, 0);
+    this.progressBar.setPosition(0, -0.15, -0.01);
     this.group.add(this.progressBar.mesh);
 
     // 创建播放按钮（居中，较大）
     this.playButton = new Button3D({
-      size: this.BUTTON_SIZE * 1.3,
+      size: this.BUTTON_SIZE * 1.2,
       iconName: "play",
       onClick: () => options.onToggle?.(),
     });
-    this.playButton.setPosition(0, 0.25, 0);
+    this.playButton.setPosition(0, 0.18, 0.02);
     this.group.add(this.playButton.mesh);
 
     // 创建上一首按钮
@@ -83,7 +83,7 @@ export class Player3D {
       iconName: "skipBack",
       onClick: () => options.onPrev?.(),
     });
-    this.prevButton.setPosition(-0.5, 0.25, 0);
+    this.prevButton.setPosition(-0.55, 0.18, 0.01);
     this.group.add(this.prevButton.mesh);
 
     // 创建下一首按钮
@@ -92,7 +92,7 @@ export class Player3D {
       iconName: "skipForward",
       onClick: () => options.onNext?.(),
     });
-    this.nextButton.setPosition(0.5, 0.25, 0);
+    this.nextButton.setPosition(0.55, 0.18, 0.01);
     this.group.add(this.nextButton.mesh);
 
     // 创建音量按钮
@@ -104,46 +104,46 @@ export class Player3D {
         this.volumeSlider.setVisible(hovered);
       },
     });
-    this.volumeButton.setPosition(1.5, 0.15, 0);
+    this.volumeButton.setPosition(1.4, 0.08, 0);
     this.group.add(this.volumeButton.mesh);
 
     // 创建音量滑块
     this.volumeSlider = new VolumeSlider3D({
-      width: 0.06,
-      height: 0.6,
+      width: 0.04,
+      height: 0.4,
       onVolumeChange: options.onVolumeChange,
     });
-    this.volumeSlider.setPosition(1.5, 0.6, 0.01);
+    this.volumeSlider.setPosition(1.4, 0.4, 0.01);
     this.group.add(this.volumeSlider.group);
 
-    // 创建时间文字（使用Mesh代替Sprite）
+    // 创建时间文字
     const currentTimeResult = createTimeTexture("00:00");
     this.currentTextureResult = currentTimeResult;
-    const currentHeight = 0.12;
+    const currentHeight = 0.1;
     const currentWidth = currentHeight * currentTimeResult.aspect;
     const currentGeometry = new THREE.PlaneGeometry(currentWidth, currentHeight);
     const currentMaterial = new THREE.MeshBasicMaterial({
       map: currentTimeResult.texture,
       side: THREE.DoubleSide,
-      depthTest: false,
+      transparent: true,
     });
     this.currentTimeMesh = new THREE.Mesh(currentGeometry, currentMaterial);
-    this.currentTimeMesh.position.set(-1.7, 0, 0);
+    this.currentTimeMesh.position.set(-1.6, -0.15, -0.01);
     this.currentTimeMesh.renderOrder = 100;
     this.group.add(this.currentTimeMesh);
 
     const durationResult = createTimeTexture("00:00");
     this.durationTextureResult = durationResult;
-    const durationHeight = 0.12;
+    const durationHeight = 0.1;
     const durationWidth = durationHeight * durationResult.aspect;
     const durationGeometry = new THREE.PlaneGeometry(durationWidth, durationHeight);
     const durationMaterial = new THREE.MeshBasicMaterial({
       map: durationResult.texture,
       side: THREE.DoubleSide,
-      depthTest: false,
+      transparent: true,
     });
     this.durationMesh = new THREE.Mesh(durationGeometry, durationMaterial);
-    this.durationMesh.position.set(1.9, 0, 0);
+    this.durationMesh.position.set(1.6, -0.15, -0.01);
     this.durationMesh.renderOrder = 100;
     this.group.add(this.durationMesh);
   }
@@ -182,7 +182,7 @@ export class Player3D {
     const currentMaterial = this.currentTimeMesh.material as THREE.MeshBasicMaterial;
     currentMaterial.map = this.currentTextureResult.texture;
     currentMaterial.needsUpdate = true;
-    const currentHeight = 0.12;
+    const currentHeight = 0.1;
     const currentWidth = currentHeight * this.currentTextureResult.aspect;
     this.currentTimeMesh.geometry.dispose();
     this.currentTimeMesh.geometry = new THREE.PlaneGeometry(currentWidth, currentHeight);
@@ -194,7 +194,7 @@ export class Player3D {
     const durationMaterial = this.durationMesh.material as THREE.MeshBasicMaterial;
     durationMaterial.map = this.durationTextureResult.texture;
     durationMaterial.needsUpdate = true;
-    const durationHeight = 0.12;
+    const durationHeight = 0.1;
     const durationWidth = durationHeight * this.durationTextureResult.aspect;
     this.durationMesh.geometry.dispose();
     this.durationMesh.geometry = new THREE.PlaneGeometry(durationWidth, durationHeight);
@@ -222,6 +222,9 @@ export class Player3D {
     this.volumeButton.setHovered(false);
     this.progressBar.setHovered(false);
 
+    let isVolumeButtonHovered = false;
+    let isVolumeSliderHovered = false;
+
     for (const intersect of intersects) {
       const obj = intersect.object;
 
@@ -232,11 +235,21 @@ export class Player3D {
       if (obj.userData.progressBar) {
         (obj.userData.progressBar as ProgressBar3D).setHovered(true);
       }
+
+      if (obj.userData.volumeSlider) {
+        isVolumeSliderHovered = true;
+      }
     }
+
+    // 检测音量按钮是否hover
+    isVolumeButtonHovered = this.volumeButton.mesh.userData._isHovered || false;
+
+    // 音量按钮或滑块hover时显示，否则隐藏
+    this.volumeSlider.setVisible(isVolumeButtonHovered || isVolumeSliderHovered);
   }
 
   /**
-   * 处理点击
+   * 处理点击（也用于开始拖动）
    */
   handleClick(raycaster: THREE.Raycaster): boolean {
     this.group.updateMatrixWorld(true);
@@ -251,20 +264,49 @@ export class Player3D {
         return true;
       }
 
-      // 进度条点击
+      // 进度条点击/开始拖动
       if (obj.userData.progressBar && intersect.uv) {
-        (obj.userData.progressBar as ProgressBar3D).handleClick(intersect.uv);
+        (obj.userData.progressBar as ProgressBar3D).startDrag(intersect.uv);
         return true;
       }
 
-      // 音量滑块点击
+      // 音量滑块点击/开始拖动
       if (obj.userData.volumeSlider && intersect.uv) {
-        (obj.userData.volumeSlider as VolumeSlider3D).handleClick(intersect.uv);
+        (obj.userData.volumeSlider as VolumeSlider3D).startDrag(intersect.uv);
         return true;
       }
     }
 
     return false;
+  }
+
+  /**
+   * 处理拖动更新
+   */
+  handleDragMove(raycaster: THREE.Raycaster): void {
+    if (!this.progressBar.getIsDragging() && !this.volumeSlider.getIsDragging()) return;
+
+    this.group.updateMatrixWorld(true);
+    const intersects = raycaster.intersectObjects(this.group.children, true);
+
+    for (const intersect of intersects) {
+      if (intersect.object.userData.progressBar && intersect.uv) {
+        this.progressBar.updateDrag(intersect.uv);
+        return;
+      }
+      if (intersect.object.userData.volumeSlider && intersect.uv) {
+        this.volumeSlider.updateDrag(intersect.uv);
+        return;
+      }
+    }
+  }
+
+  /**
+   * 处理拖动结束
+   */
+  handleDragEnd(): void {
+    this.progressBar.endDrag();
+    this.volumeSlider.endDrag();
   }
 
   /**

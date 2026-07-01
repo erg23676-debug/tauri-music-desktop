@@ -1073,10 +1073,10 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     mouseRef.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     mouseRef.current.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
-    // 检测是否点击了播放器
+    // 检测是否点击了播放器（包括进度条拖动开始）
     raycasterRef.current.setFromCamera(mouseRef.current, cameraRef.current);
     if (player3DRef.current?.handleClick(raycasterRef.current)) {
-      return; // 命中播放器，不触发拖拽
+      return; // 命中播放器，不触发场景拖拽
     }
 
     // 否则开始拖拽旋转
@@ -1092,11 +1092,12 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     mouseRef.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     mouseRef.current.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
-    // 检测播放器hover
+    // 检测播放器hover和进度条拖动
     raycasterRef.current.setFromCamera(mouseRef.current, cameraRef.current);
     player3DRef.current?.handleMouseMove(raycasterRef.current);
+    player3DRef.current?.handleDragMove(raycasterRef.current);
 
-    // 处理拖拽（摄像机环绕）
+    // 处理场景拖拽（摄像机环绕）
     if (!isDraggingRef.current) return;
 
     const deltaX = e.clientX - previousMouseRef.current.x;
@@ -1117,6 +1118,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
 
   const handleMouseUp = useCallback(() => {
     isDraggingRef.current = false;
+    player3DRef.current?.handleDragEnd();
   }, []);
 
   // 渲染循环
@@ -1337,7 +1339,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
 
       {/* 歌曲信息 */}
       {current && (
-        <div className="absolute top-10 left-6 flex items-center gap-3 pointer-events-auto z-10">
+        <div className="absolute top-10 left-6 flex items-center gap-3 pointer-events-auto z-10 select-none">
           {current.cover && (
             <img
               src={current.cover}

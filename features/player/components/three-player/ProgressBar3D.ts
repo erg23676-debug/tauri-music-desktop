@@ -8,13 +8,14 @@ interface ProgressBar3DOptions {
 
 /**
  * 3D进度条组件
- * 使用ShaderMaterial实现，支持点击跳转
+ * 使用ShaderMaterial实现，支持圆角、点击和拖动
  */
 export class ProgressBar3D {
   mesh: THREE.Mesh;
   private material: THREE.ShaderMaterial;
   private onSeekCallback?: (progress: number) => void;
   private isHovered = false;
+  private isDragging = false;
   private width: number;
   private height: number;
 
@@ -34,9 +35,10 @@ export class ProgressBar3D {
         uProgress: { value: 0 },
         uBuffered: { value: 0 },
         uHovered: { value: 0 },
+        uAspect: { value: width / height },
         uBackgroundColor: { value: new THREE.Color(0.2, 0.2, 0.2) },
         uProgressColor: { value: new THREE.Color(1, 1, 1) },
-        uBufferedColor: { value: new THREE.Color(0.4, 0.4, 0.4) },
+        uBufferedColor: { value: new THREE.Color(0.35, 0.35, 0.35) },
         uHoverColor: { value: new THREE.Color(0.3, 0.5, 1) },
       },
       vertexShader: `
@@ -50,40 +52,61 @@ export class ProgressBar3D {
         uniform float uProgress;
         uniform float uBuffered;
         uniform float uHovered;
+        uniform float uAspect;
         uniform vec3 uBackgroundColor;
         uniform vec3 uProgressColor;
         uniform vec3 uBufferedColor;
         uniform vec3 uHoverColor;
         varying vec2 vUv;
 
+        // 胶囊SDF（起点在左端半圆中心r处）
+        float capsule(vec2 p, float len, float r) {
+          float d;
+          if (p.x < r) {
+            d = length(p - vec2(r, 0.5)) - r;
+          } else if (p.x > len - r) {
+            d = length(p - vec2(len - r, 0.5)) - r;
+          } else {
+            d = abs(p.y - 0.5) - r;
+          }
+          return d;
+        }
+
         void main() {
+          vec2 p = vec2(vUv.x * uAspect, vUv.y);
+          float r = 0.5;
+          float totalLen = uAspect;
+
+          // 外部胶囊裁剪
+          float outer = capsule(p, totalLen, r);
+          if (outer > 0.02) discard;
+
           vec3 color = uBackgroundColor;
-          
+
           // 缓冲进度
           if (vUv.x < uBuffered) {
             color = uBufferedColor;
           }
-          
-          // 播放进度
-          if (vUv.x < uProgress) {
-            color = mix(uProgressColor, uHoverColor, uHovered * 0.5);
+
+          // 播放进度 - 也是胶囊形状
+          float progressLen = uProgress * uAspect;
+          if (progressLen > 0.01) {
+            float pd = capsule(p, progressLen, r);
+            if (pd < 0.0) {
+              color = mix(uProgressColor, uHoverColor, uHovered * 0.5);
+            }
           }
-          
-          // 圆角效果
-          float radius = 0.5;
-          vec2 center = vec2(0.5, 0.5);
-          vec2 uv = vUv;
-          uv.x *= 10.0; // 拉伸x轴
-          float dist = length(uv - center * vec2(10.0, 1.0));
-          
-          gl_FragColor = vec4(color, 1.0);
+
+          float alpha = 1.0 - smoothstep(-0.02, 0.02, outer);
+          gl_FragColor = vec4(color, alpha);
         }
       `,
       transparent: true,
-      depthTest: false,
+      side: THREE.DoubleSide,
     });
 
     this.mesh = new THREE.Mesh(geometry, this.material);
+    this.mesh.renderOrder = 100;
     this.mesh.userData = { progressBar: this };
   }
 
@@ -113,26 +136,63 @@ export class ProgressBar3D {
    */
   setHovered(hovered: boolean): void {
     this.isHovered = hovered;
-    // 动画在update中处理
+  }
+
+  /**
+   * 开始拖动
+   */
+  startDrag(uv: THREE.Vector2): boolean {
+    this.isDragging = true;
+    this.seek(uv);
+    return true;
+  }
+
+  /**
+   * 更新拖动
+   */
+  updateDrag(uv: THREE.Vector2): void {
+    if (this.isDragging) {
+      this.seek(uv);
+    }
+  }
+
+  /**
+   * 结束拖动
+   */
+  endDrag(): void {
+    this.isDragging = false;
+  }
+
+  /**
+   * 是否正在拖动
+   */
+  getIsDragging(): boolean {
+    return this.isDragging;
+  }
+
+  /**
+   * 跳转到指定位置
+   */
+  private seek(uv: THREE.Vector2): void {
+    if (this.onSeekCallback) {
+      const progress = Math.max(0, Math.min(1, uv.x)) * 100;
+      this.onSeekCallback(progress);
+    }
   }
 
   /**
    * 处理点击（基于UV坐标计算进度）
    */
   handleClick(uv: THREE.Vector2): boolean {
-    if (this.onSeekCallback) {
-      const progress = uv.x * 100;
-      this.onSeekCallback(progress);
-      return true;
-    }
-    return false;
+    this.seek(uv);
+    return true;
   }
 
   /**
    * 每帧更新
    */
   update(delta: number): void {
-    const targetHover = this.isHovered ? 1 : 0;
+    const targetHover = this.isHovered || this.isDragging ? 1 : 0;
     const currentHover = this.material.uniforms.uHovered.value;
     this.material.uniforms.uHovered.value += (targetHover - currentHover) * delta * 10;
   }

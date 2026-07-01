@@ -38,7 +38,7 @@ export function LyricsPanel({ visible }: LyricsPanelProps) {
   if (!visible) return null;
 
   return (
-    <div className="absolute right-0 top-10 bottom-0 w-96 flex flex-col pointer-events-auto z-10">
+    <div className="absolute right-0 top-10 bottom-0 w-96 flex flex-col pointer-events-auto z-10 select-none">
       {/* 歌词容器 */}
       <div
         ref={containerRef}

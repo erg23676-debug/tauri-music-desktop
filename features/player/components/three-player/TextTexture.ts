@@ -77,6 +77,7 @@ export function createTextTexture(
   texture.minFilter = THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
+  texture.premultiplyAlpha = false;
 
   return {
     texture,
@@ -91,8 +92,8 @@ export function createTextTexture(
  */
 export function createTimeTexture(time: string): TextTextureResult {
   return createTextTexture(time, {
-    fontSize: 20,
-    color: "rgba(255, 255, 255, 0.7)",
-    padding: 4,
+    fontSize: 48,
+    color: "#ffffff",
+    padding: 16,
   });
 }
