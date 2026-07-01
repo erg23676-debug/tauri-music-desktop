@@ -4,8 +4,8 @@ import { useEffect, useRef, useCallback } from "react";
 import * as THREE from "three";
 import gsap from "gsap";
 import { usePlayerStore } from "@/stores/player";
-import { X } from "lucide-react";
 import { LyricsPanel } from "./LyricsPanel";
+import { Player3D } from "./three-player/Player3D";
 
 interface ImmersiveViewProps {
   visible: boolean;
@@ -29,11 +29,17 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
   const starRiverRef = useRef<THREE.Points | null>(null);
   const starsRef = useRef<THREE.Points | null>(null);
 
-  // 鼠标拖拽旋转状态
+  // 鼠标拖拽旋转状态（摄像机环绕）
   const isDraggingRef = useRef(false);
   const previousMouseRef = useRef({ x: 0, y: 0 });
-  const rotationRef = useRef({ x: 0, y: 0 });
-  const targetRotationRef = useRef({ x: 0, y: 0 });
+  // 球坐标：半径、水平角度、垂直角度
+  const sphericalRef = useRef({ radius: 5, theta: 0, phi: Math.PI / 2 });
+  const targetSphericalRef = useRef({ radius: 5, theta: 0, phi: Math.PI / 2 });
+
+  // 3D播放器
+  const player3DRef = useRef<Player3D | null>(null);
+  const raycasterRef = useRef(new THREE.Raycaster());
+  const mouseRef = useRef(new THREE.Vector2());
 
   const { current, currentTime, isPlaying } = usePlayerStore();
 
@@ -1060,20 +1066,51 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
 
   // 处理鼠标拖拽旋转
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    if (!cameraRef.current) return;
+
+    // 计算鼠标NDC坐标
+    const rect = (e.target as HTMLElement).getBoundingClientRect();
+    mouseRef.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    mouseRef.current.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+    // 检测是否点击了播放器
+    raycasterRef.current.setFromCamera(mouseRef.current, cameraRef.current);
+    if (player3DRef.current?.handleClick(raycasterRef.current)) {
+      return; // 命中播放器，不触发拖拽
+    }
+
+    // 否则开始拖拽旋转
     isDraggingRef.current = true;
     previousMouseRef.current = { x: e.clientX, y: e.clientY };
   }, []);
 
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    if (!cameraRef.current) return;
+
+    // 计算鼠标NDC坐标
+    const rect = (e.target as HTMLElement).getBoundingClientRect();
+    mouseRef.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    mouseRef.current.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+    // 检测播放器hover
+    raycasterRef.current.setFromCamera(mouseRef.current, cameraRef.current);
+    player3DRef.current?.handleMouseMove(raycasterRef.current);
+
+    // 处理拖拽（摄像机环绕）
     if (!isDraggingRef.current) return;
 
     const deltaX = e.clientX - previousMouseRef.current.x;
     const deltaY = e.clientY - previousMouseRef.current.y;
 
-    targetRotationRef.current.y += deltaX * 0.005;
-    targetRotationRef.current.x += deltaY * 0.005;
+    // 更新球坐标角度
+    targetSphericalRef.current.theta -= deltaX * 0.005;
+    targetSphericalRef.current.phi -= deltaY * 0.005;
 
-    targetRotationRef.current.x = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, targetRotationRef.current.x));
+    // 限制垂直角度范围
+    targetSphericalRef.current.phi = Math.max(
+      0.1,
+      Math.min(Math.PI - 0.1, targetSphericalRef.current.phi)
+    );
 
     previousMouseRef.current = { x: e.clientX, y: e.clientY };
   }, []);
@@ -1118,16 +1155,29 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
       mat.uniforms.uBloomStrength.value = 1.0;
     }
 
-    rotationRef.current.x += (targetRotationRef.current.x - rotationRef.current.x) * 0.1;
-    rotationRef.current.y += (targetRotationRef.current.y - rotationRef.current.y) * 0.1;
+    // 摄像机环绕（平滑插值）
+    sphericalRef.current.theta += (targetSphericalRef.current.theta - sphericalRef.current.theta) * 0.1;
+    sphericalRef.current.phi += (targetSphericalRef.current.phi - sphericalRef.current.phi) * 0.1;
 
-    if (particlesRef.current) {
-      particlesRef.current.rotation.x = rotationRef.current.x;
-      particlesRef.current.rotation.y = rotationRef.current.y;
-    }
-    if (bloomParticlesRef.current) {
-      bloomParticlesRef.current.rotation.x = rotationRef.current.x;
-      bloomParticlesRef.current.rotation.y = rotationRef.current.y;
+    // 球坐标转笛卡尔坐标，更新摄像机位置
+    const { radius, theta, phi } = sphericalRef.current;
+    cameraRef.current.position.x = radius * Math.sin(phi) * Math.sin(theta);
+    cameraRef.current.position.y = radius * Math.cos(phi);
+    cameraRef.current.position.z = radius * Math.sin(phi) * Math.cos(theta);
+    cameraRef.current.lookAt(0, 0, 0);
+
+    // 更新3D播放器状态
+    if (player3DRef.current) {
+      const state = usePlayerStore.getState();
+      player3DRef.current.update({
+        isPlaying: state.isPlaying,
+        progress: state.progress,
+        buffered: state.buffered,
+        currentTime: state.currentTime,
+        duration: state.duration,
+        volume: state.volume,
+        isMuted: state.isMuted,
+      }, dt);
     }
 
     rendererRef.current.render(sceneRef.current, cameraRef.current);
@@ -1184,10 +1234,29 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     createStarRiver();
     createStars();
 
+    // 创建3D播放器
+    const player3D = new Player3D({
+      onToggle: () => usePlayerStore.getState().toggle(),
+      onPrev: () => usePlayerStore.getState().playPrevious(),
+      onNext: () => usePlayerStore.getState().playNext(),
+      onSeek: (progress) => usePlayerStore.getState().seekTo(progress),
+      onVolumeChange: (volume) => usePlayerStore.getState().setVolume(volume),
+      onToggleMute: () => usePlayerStore.getState().toggleMute(),
+    });
+    player3D.group.position.set(-0.8, -2, 1);
+    scene.scene.add(player3D.group);
+    player3DRef.current = player3D;
+
     return () => {
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("mouseup", handleMouseUp);
       cancelAnimationFrame(frameRef.current);
+
+      // 清理播放器
+      if (player3DRef.current) {
+        player3DRef.current.dispose();
+        player3DRef.current = null;
+      }
 
       if (particlesRef.current) {
         particlesRef.current.geometry.dispose();
