@@ -1248,7 +1248,7 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
       {/* Three.js 画布 */}
       <div
         ref={canvasRef}
-        className="absolute inset-0 cursor-grab active:cursor-grabbing"
+        className="absolute inset-0 cursor-default"
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
@@ -1256,10 +1256,15 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
       />
 
       {/* 顶部拖拽区域（Tauri 窗口拖拽） */}
-      <div
-        data-tauri-drag-region
-        className="absolute top-0 left-0 right-0 h-10 pointer-events-auto cursor-grab active:cursor-grabbing"
-      />
+      <div className="absolute top-0 left-0 right-0 h-10 flex">
+        {/* 左侧红绿灯让位 */}
+        <div className="w-[80px]" />
+        {/* 可拖动区域 */}
+        <div
+          data-tauri-drag-region
+          className="flex-1"
+        />
+      </div>
 
       {/* 歌曲信息 */}
       {current && (
