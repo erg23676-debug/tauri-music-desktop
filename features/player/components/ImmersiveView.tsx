@@ -6,17 +6,19 @@ import gsap from "gsap";
 import { usePlayerStore } from "@/stores/player";
 import { LyricsPanel } from "./LyricsPanel";
 import { Player3D } from "./three-player/Player3D";
+import { useAudioSpectrum } from "../hooks/useAudioSpectrum";
 
 interface ImmersiveViewProps {
   visible: boolean;
   onClose: () => void;
+  audioRef?: React.RefObject<HTMLAudioElement | null>;
 }
 
 /**
  * 沉浸式视图
  * 完全复刻 Mineradio 的实现
  */
-export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
+export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: ImmersiveViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -41,7 +43,22 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
   const raycasterRef = useRef(new THREE.Raycaster());
   const mouseRef = useRef(new THREE.Vector2());
 
+  // 频谱数据平滑处理（Lerp）
+  const currentVisualRef = useRef({ bass: 0, mid: 0, treble: 0 });
+  const spectrumDataRef = useRef({ bass: 0, mid: 0, treble: 0, energy: 0 });
+
   const { current, currentTime, isPlaying } = usePlayerStore();
+
+  // 音频频谱分析 Hook
+  // 从后端查询当前时间点的频谱数据，用于驱动粒子动画
+  const internalAudioRef = useRef<HTMLAudioElement | null>(null);
+  const audioRef = externalAudioRef || internalAudioRef;
+  
+  // 使用 useCallback 保持回调引用稳定，避免无限循环
+  const handleSpectrum = useCallback((spectrum: { bass: number; mid: number; treble: number; energy: number }) => {
+    spectrumDataRef.current = spectrum;
+  }, []);
+  useAudioSpectrum(audioRef, isPlaying, handleSpectrum);
 
   // 粒子网格大小（提高分辨率）
   const GRID_SIZE = 300;
@@ -1131,12 +1148,21 @@ export function ImmersiveView({ visible, onClose }: ImmersiveViewProps) {
     const time = uniformsRef.current?.uTime.value || 0;
     if (uniformsRef.current) {
       uniformsRef.current.uTime.value += dt;
-      uniformsRef.current.uBass.value = 0.5 + 0.5 * Math.sin(time * 2);
-      uniformsRef.current.uMid.value = 0.5 + 0.5 * Math.sin(time * 3);
-      uniformsRef.current.uTreble.value = 0.5 + 0.5 * Math.sin(time * 4);
-      uniformsRef.current.uBeat.value = 0.5 + 0.5 * Math.sin(time * 4);
-      uniformsRef.current.uEnergy.value = 0.5 + 0.5 * Math.sin(time * 1.5);
-      uniformsRef.current.uBurstAmt.value = 0.5 + 0.5 * Math.sin(time * 2);
+
+      // 使用真实的频谱数据（Lerp 平滑处理）
+      const lerpFactor = 0.15; // 快攻慢回，消除微小跳跃
+      const target = spectrumDataRef.current;
+      currentVisualRef.current.bass += (target.bass - currentVisualRef.current.bass) * lerpFactor;
+      currentVisualRef.current.mid += (target.mid - currentVisualRef.current.mid) * lerpFactor;
+      currentVisualRef.current.treble += (target.treble - currentVisualRef.current.treble) * lerpFactor;
+
+      // 更新 uniforms
+      uniformsRef.current.uBass.value = currentVisualRef.current.bass;
+      uniformsRef.current.uMid.value = currentVisualRef.current.mid;
+      uniformsRef.current.uTreble.value = currentVisualRef.current.treble;
+      uniformsRef.current.uBeat.value = target.energy; // 使用能量值作为节拍
+      uniformsRef.current.uEnergy.value = target.energy;
+      uniformsRef.current.uBurstAmt.value = target.energy * 0.5; // 爆发效果
     }
 
     if (starRiverRef.current) {

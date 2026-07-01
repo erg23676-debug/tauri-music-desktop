@@ -16,7 +16,7 @@ export default function MainLayout({
   children: React.ReactNode;
 }) {
   // 初始化音频播放器
-  useAudio();
+  const { audioRef } = useAudio();
 
   return (
     <div className="relative flex h-screen flex-col overflow-hidden">
@@ -25,7 +25,7 @@ export default function MainLayout({
       <div className="relative z-10 flex flex-1 flex-col overflow-hidden">
         <TitleBar />
         <main className="flex-1 overflow-auto px-4 pb-16">{children}</main>
-        <PlayerContainer />
+        <PlayerContainer audioRef={audioRef} />
       </div>
     </div>
   );

@@ -14,12 +14,16 @@ import { LiquidGlass } from "@/components/ui/LiquidGlass";
 import { GlassIcon } from "@/components/ui";
 import "../styles/glass.css";
 
+interface PlayerContainerProps {
+  audioRef?: React.RefObject<HTMLAudioElement | null>;
+}
+
 /**
  * 播放器主容器组件
  * 采用液态玻璃设计风格，固定在页面底部
  * 参考 Mineradio 的三栏布局
  */
-export function PlayerContainer() {
+export function PlayerContainer({ audioRef }: PlayerContainerProps) {
   const {
     current,
     isPlaying,
@@ -135,6 +139,7 @@ export function PlayerContainer() {
       <ImmersiveView
         visible={showLyrics}
         onClose={handleCloseLyrics}
+        audioRef={audioRef}
       />
     </>
   );
