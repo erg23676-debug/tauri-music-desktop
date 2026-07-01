@@ -1361,20 +1361,28 @@ export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: 
       }
 
       if (particlesRef.current) {
+        sceneRef.current?.remove(particlesRef.current);
         particlesRef.current.geometry.dispose();
         (particlesRef.current.material as THREE.ShaderMaterial).dispose();
+        particlesRef.current = null;
       }
       if (bloomParticlesRef.current) {
+        sceneRef.current?.remove(bloomParticlesRef.current);
         bloomParticlesRef.current.geometry.dispose();
         (bloomParticlesRef.current.material as THREE.ShaderMaterial).dispose();
+        bloomParticlesRef.current = null;
       }
       if (starRiverRef.current) {
+        sceneRef.current?.remove(starRiverRef.current);
         starRiverRef.current.geometry.dispose();
         (starRiverRef.current.material as THREE.ShaderMaterial).dispose();
+        starRiverRef.current = null;
       }
       if (starsRef.current) {
+        sceneRef.current?.remove(starsRef.current);
         starsRef.current.geometry.dispose();
         (starsRef.current.material as THREE.ShaderMaterial).dispose();
+        starsRef.current = null;
       }
       if (rendererRef.current) {
         rendererRef.current.dispose();
