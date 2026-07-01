@@ -49,6 +49,13 @@ export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: 
 
   const { current, currentTime, isPlaying } = usePlayerStore();
 
+  // 当音乐暂停时，重置频谱数据
+  useEffect(() => {
+    if (!isPlaying) {
+      spectrumDataRef.current = { bass: 0, mid: 0, treble: 0, energy: 0 };
+    }
+  }, [isPlaying]);
+
   // 音频频谱分析 Hook
   // 从后端查询当前时间点的频谱数据，用于驱动粒子动画
   const internalAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -309,11 +316,32 @@ export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: 
         float t_enter = clamp(enterProgress - delay, 0.0, 1.0);
         t_enter = t_enter * t_enter * (3.0 - 2.0 * t_enter);
 
-        // Preset 0: SILK
+        // Preset 0: SILK（增强版：脉冲 + 流动）
         if (uPreset < 0.5) {
           pos = position;
           rippleZ = rippleSumAt(pos.xy, maxRippleAmp);
 
+          // 1. 低音脉冲：整体膨胀（减小幅度）
+          float bassPulse = uBass * 0.8 * K;
+          float dist = length(pos.xy);
+          float pulseDir = dist > 0.01 ? 1.0 : 0.0;
+          pos.xy *= 1.0 + bassPulse * 0.06 * pulseDir;
+          pos.z += bassPulse * 0.15;
+
+          // 2. 高音抖动：随机高频抖动（减小幅度）
+          float trebleJitter = uTreble * 1.0 * K;
+          float jitterX = snoise(vec3(pos.x*10.0, pos.y*10.0, t*5.0 + aRand*8.0)) * trebleJitter * 0.03;
+          float jitterY = snoise(vec3(pos.x*10.0+3.0, pos.y*10.0-2.0, t*5.5 + aRand*9.0)) * trebleJitter * 0.03;
+          float jitterZ = snoise(vec3(pos.x*8.0+1.0, pos.y*8.0+4.0, t*4.5 + aRand*7.0)) * trebleJitter * 0.05;
+          pos.xy += vec2(jitterX, jitterY);
+          pos.z += jitterZ;
+
+          // 3. 旋律流动：中频驱动的流动效果（减小幅度）
+          float midFlow = uMid * 0.6 * K;
+          float flowWave = sin(pos.x * 2.0 + t * 1.5) * cos(pos.y * 1.5 + t * 0.8);
+          pos.z += flowWave * midFlow * 0.2;
+
+          // 4. 原有的噪声位移
           float midN = snoise(vec3(pos.x*1.4, pos.y*1.4, t*0.55)) * 0.6
                      + snoise(vec3(pos.x*2.8+5.0, pos.y*2.8-3.0, t*0.85)) * 0.4;
           float midMask = 0.55 + 0.45 * snoise(vec3(pos.x*0.4, pos.y*0.4, t*0.18));
@@ -324,7 +352,7 @@ export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: 
 
           float depthZ = (depthVal - 0.5) * uAiBoost * uDepth * 1.40 * uHasDepth;
 
-          pos.z = rippleZ * 1.30 + midDisp + trebleJ + bassBreath + depthZ;
+          pos.z += rippleZ * 1.30 + midDisp + trebleJ + bassBreath + depthZ;
         }
         // Preset 1: TUNNEL
         else if (uPreset < 1.5) {
@@ -1147,22 +1175,66 @@ export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: 
     const dt = 0.016; // 固定时间步长
     const time = uniformsRef.current?.uTime.value || 0;
     if (uniformsRef.current) {
-      uniformsRef.current.uTime.value += dt;
+      // 只有在播放时才快速增加时间
+      if (isPlaying) {
+        uniformsRef.current.uTime.value += dt;
+      } else {
+        // 暂停时时间几乎停止（只增加 1/10 的速度）
+        uniformsRef.current.uTime.value += dt * 0.1;
+      }
 
-      // 使用真实的频谱数据（Lerp 平滑处理）
-      const lerpFactor = 0.15; // 快攻慢回，消除微小跳跃
+      // 获取频谱数据
       const target = spectrumDataRef.current;
-      currentVisualRef.current.bass += (target.bass - currentVisualRef.current.bass) * lerpFactor;
-      currentVisualRef.current.mid += (target.mid - currentVisualRef.current.mid) * lerpFactor;
-      currentVisualRef.current.treble += (target.treble - currentVisualRef.current.treble) * lerpFactor;
+      const hasSpectrumData = target.bass > 0.01 || target.mid > 0.01 || target.treble > 0.01;
 
-      // 更新 uniforms
-      uniformsRef.current.uBass.value = currentVisualRef.current.bass;
-      uniformsRef.current.uMid.value = currentVisualRef.current.mid;
-      uniformsRef.current.uTreble.value = currentVisualRef.current.treble;
-      uniformsRef.current.uBeat.value = target.energy; // 使用能量值作为节拍
-      uniformsRef.current.uEnergy.value = target.energy;
-      uniformsRef.current.uBurstAmt.value = target.energy * 0.5; // 爆发效果
+      // 调试日志：每 120 帧输出一次（约 2 秒）
+      if (Math.floor(time * 60) % 120 === 0) {
+        console.log('[ImmersiveView] 频谱数据:', {
+          hasSpectrumData,
+          bass: target.bass.toFixed(3),
+          mid: target.mid.toFixed(3),
+          treble: target.treble.toFixed(3),
+          energy: target.energy.toFixed(3),
+          isPlaying,
+        });
+      }
+
+      if (hasSpectrumData) {
+        // 使用频谱数据（Lerp 平滑处理）
+        const lerpFactor = 0.3; // 更快的响应
+        currentVisualRef.current.bass += (target.bass - currentVisualRef.current.bass) * lerpFactor;
+        currentVisualRef.current.mid += (target.mid - currentVisualRef.current.mid) * lerpFactor;
+        currentVisualRef.current.treble += (target.treble - currentVisualRef.current.treble) * lerpFactor;
+
+        // 增强频谱数据的幅度
+        const boostFactor = 3.0; // 增大到 3 倍
+        uniformsRef.current.uBass.value = Math.min(1, currentVisualRef.current.bass * boostFactor);
+        uniformsRef.current.uMid.value = Math.min(1, currentVisualRef.current.mid * boostFactor);
+        uniformsRef.current.uTreble.value = Math.min(1, currentVisualRef.current.treble * boostFactor);
+        uniformsRef.current.uBeat.value = Math.min(1, target.energy * boostFactor);
+        uniformsRef.current.uEnergy.value = Math.min(1, target.energy * boostFactor);
+        uniformsRef.current.uBurstAmt.value = Math.min(1, target.energy * boostFactor * 0.6);
+
+        uniformsRef.current.uIntensity.value = 1.5; // 增加强度
+        uniformsRef.current.uSpeed.value = 1.8; // 增加速度
+      } else {
+        // 没有频谱数据时，使用默认动画
+        const t = time;
+        const defaultBass = 0.3 + 0.2 * Math.sin(t * 0.5);
+        const defaultMid = 0.25 + 0.15 * Math.sin(t * 0.7 + 1.0);
+        const defaultTreble = 0.2 + 0.1 * Math.sin(t * 1.2 + 2.0);
+        const defaultEnergy = 0.3 + 0.15 * Math.sin(t * 0.3);
+
+        uniformsRef.current.uBass.value = defaultBass;
+        uniformsRef.current.uMid.value = defaultMid;
+        uniformsRef.current.uTreble.value = defaultTreble;
+        uniformsRef.current.uBeat.value = defaultEnergy;
+        uniformsRef.current.uEnergy.value = defaultEnergy;
+        uniformsRef.current.uBurstAmt.value = defaultEnergy * 0.3;
+
+        uniformsRef.current.uIntensity.value = 0.85;
+        uniformsRef.current.uSpeed.value = 0.8;
+      }
     }
 
     if (starRiverRef.current) {
@@ -1177,9 +1249,17 @@ export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: 
       mat.uniforms.uTime.value += dt;
     }
 
-    // 更新 bloom 粒子
-    if (bloomParticlesRef.current) {
+    // 更新 bloom 粒子（与主粒子使用相同的 uniforms）
+    if (bloomParticlesRef.current && uniformsRef.current) {
       const mat = bloomParticlesRef.current.material as THREE.ShaderMaterial;
+      // 同步所有频谱相关的 uniform
+      mat.uniforms.uBass.value = uniformsRef.current.uBass.value;
+      mat.uniforms.uMid.value = uniformsRef.current.uMid.value;
+      mat.uniforms.uTreble.value = uniformsRef.current.uTreble.value;
+      mat.uniforms.uBeat.value = uniformsRef.current.uBeat.value;
+      mat.uniforms.uEnergy.value = uniformsRef.current.uEnergy.value;
+      mat.uniforms.uBurstAmt.value = uniformsRef.current.uBurstAmt.value;
+      mat.uniforms.uTime.value = uniformsRef.current.uTime.value;
       mat.uniforms.uBloomStrength.value = 1.0;
     }
 

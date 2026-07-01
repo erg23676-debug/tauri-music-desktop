@@ -1,4 +1,3 @@
-mod analyzer;
 mod api;
 mod commands;
 mod cookie;
@@ -32,10 +31,6 @@ pub fn run() {
             commands::search::search_songs,
             commands::search::get_song_url,
             commands::lyrics::get_lyrics,
-            // 音频频谱分析命令
-            commands::audio::get_spectrum,
-            commands::audio::notify_seek,
-            commands::audio::reset_spectrum
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

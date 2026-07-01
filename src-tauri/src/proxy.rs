@@ -8,13 +8,12 @@ use axum::{
 };
 use futures::StreamExt;
 use serde::Deserialize;
-use tokio::sync::mpsc;
 use tower_http::cors::{Any, CorsLayer};
-
-use crate::analyzer::SPECTRUM_BUFFER;
 
 /// 启动代理服务器
 pub async fn start_server() {
+    eprintln!("[proxy] 正在启动代理服务器...");
+
     let cors = CorsLayer::new()
         .allow_origin(Any)
         .allow_methods(Any)
@@ -23,11 +22,37 @@ pub async fn start_server() {
     let app = Router::new()
         .route("/api/cover", get(handle_cover))
         .route("/api/audio", get(handle_audio))
+        .route("/api/audio", axum::routing::options(handle_audio_options))
         .layer(cors);
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:3030")
-        .await
-        .expect("Failed to bind proxy server");
+/// 处理音频请求的 OPTIONS 预检请求
+async fn handle_audio_options() -> Response {
+    let mut headers = HeaderMap::new();
+    headers.insert("Access-Control-Allow-Origin", "*".parse().unwrap());
+    headers.insert("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS".parse().unwrap());
+    headers.insert("Access-Control-Allow-Headers", "*".parse().unwrap());
+    headers.insert("Access-Control-Max-Age", "86400".parse().unwrap());
+    (headers, StatusCode::NO_CONTENT).into_response()
+}
+
+    // 尝试绑定端口，如果失败则尝试其他端口
+    let ports_to_try = [3030, 3031, 3032, 3033, 3034];
+    let mut listener = None;
+
+    for port in ports_to_try.iter() {
+        match tokio::net::TcpListener::bind(format!("127.0.0.1:{}", port)).await {
+            Ok(l) => {
+                eprintln!("[proxy] ✓ 代理服务器已启动，监听 127.0.0.1:{}", port);
+                listener = Some(l);
+                break;
+            }
+            Err(e) => {
+                eprintln!("[proxy] 端口 {} 被占用: {}", port, e);
+            }
+        }
+    }
+
+    let listener = listener.expect("所有端口都被占用，无法启动代理服务器");
 
     axum::serve(listener, app)
         .await
@@ -117,10 +142,13 @@ async fn handle_cover(Query(params): Query<CoverParams>) -> Response {
 ///
 /// 实现流式转发，同时将数据送入频谱分析器
 async fn handle_audio(Query(params): Query<AudioParams>) -> Response {
-    let url = params.url;
+    let url = params.url.clone();
+
+    eprintln!("[proxy] 收到音频请求: {}", &url[..url.len().min(100)]);
 
     // 校验 URL
     if !url.starts_with("http://") && !url.starts_with("https://") {
+        eprintln!("[proxy] ✗ 无效的 URL");
         return (StatusCode::BAD_REQUEST, "Invalid URL").into_response();
     }
 
@@ -144,19 +172,22 @@ async fn handle_audio(Query(params): Query<AudioParams>) -> Response {
     {
         Ok(resp) => resp,
         Err(e) => {
-            eprintln!("[proxy] 音频请求失败: {}", e);
+            eprintln!("[proxy] ✗ 音频请求失败: {}", e);
             return (StatusCode::INTERNAL_SERVER_ERROR, "Request failed").into_response();
         }
     };
 
     let status = response.status();
     if !status.is_success() {
+        eprintln!("[proxy] ✗ 上游返回错误: {}", status);
         return (
             StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
             "Upstream error",
         )
             .into_response();
     }
+
+    eprintln!("[proxy] ✓ 音频请求成功: {}", status);
 
     let content_type = audio_content_type(&url, &response);
 
@@ -167,74 +198,15 @@ async fn handle_audio(Query(params): Query<AudioParams>) -> Response {
         .and_then(|v| v.to_str().ok())
         .map(|s| s.to_string());
 
-    // 创建 mpsc 通道，用于将数据发送给分析模块
-    let (tx, mut rx) = mpsc::channel::<Vec<u8>>(1024);
-    eprintln!("[proxy] 开始音频代理: {}", url);
-
-    // 启动分析任务（后台运行，不影响主流程）
-    tokio::spawn(async move {
-        eprintln!("[analyzer] 分析任务启动");
-        let mut buffer_data = Vec::new();
-        let mut decoder: Option<crate::analyzer::decoder::StreamingDecoder> = None;
-        let mut initialized = false;
-
-        while let Some(chunk) = rx.recv().await {
-            if !initialized {
-                buffer_data.extend_from_slice(&chunk);
-                eprintln!("[analyzer] 收到数据块: {} 字节, 总缓冲: {} 字节", chunk.len(), buffer_data.len());
-
-                // 收集足够的数据来初始化解码器（需要至少 8KB）
-                if buffer_data.len() >= 8192 {
-                    eprintln!("[analyzer] 尝试初始化解码器...");
-                    match crate::analyzer::decoder::StreamingDecoder::new(&buffer_data) {
-                        Ok(d) => {
-                            let sample_rate = d.sample_rate();
-                            let channels = d.channels();
-                            eprintln!("[analyzer] 解码器初始化成功: sample_rate={}, channels={}", sample_rate, channels);
-
-                            // 设置音频参数
-                            {
-                                let mut buffer = SPECTRUM_BUFFER.lock().await;
-                                buffer.set_audio_params(sample_rate, channels);
-                            }
-
-                            decoder = Some(d);
-                            initialized = true;
-                        }
-                        Err(e) => {
-                            eprintln!("[analyzer] 初始化解码器失败: {}", e);
-                            return;
-                        }
-                    }
-                }
-            } else if let Some(ref mut d) = decoder {
-                d.feed(&chunk);
-
-                // 尝试解码所有可用的帧
-                while let Some(result) = d.decode_frame() {
-                    let mut buffer = SPECTRUM_BUFFER.lock().await;
-                    buffer.push_pcm_frame(&result.pcm_data);
-                    if buffer.len() % 100 == 0 {
-                        eprintln!("[analyzer] 已处理 {} 帧", buffer.len());
-                    }
-                }
-            }
-        }
-
-        eprintln!("[analyzer] 分析任务结束");
-    });
+    eprintln!("[proxy] 开始音频代理...");
 
     // 获取流式数据
     let stream = response.bytes_stream();
 
-    // 创建流式响应，同时将数据发送给分析模块
+    // 创建流式响应
     let stream = stream.map(move |chunk_result| {
         match chunk_result {
-            Ok(chunk) => {
-                // 发送数据到分析任务（非阻塞）
-                let _ = tx.try_send(chunk.to_vec());
-                Ok(chunk)
-            }
+            Ok(chunk) => Ok(chunk),
             Err(e) => {
                 eprintln!("[proxy] 流读取错误: {}", e);
                 Err(e)
@@ -246,42 +218,66 @@ async fn handle_audio(Query(params): Query<AudioParams>) -> Response {
     let mut headers = HeaderMap::new();
     headers.insert("Content-Type", content_type.parse().unwrap());
     headers.insert("Access-Control-Allow-Origin", "*".parse().unwrap());
+    headers.insert("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS".parse().unwrap());
+    headers.insert("Access-Control-Allow-Headers", "*".parse().unwrap());
+    headers.insert("Access-Control-Expose-Headers", "Content-Length, Content-Range".parse().unwrap());
     headers.insert("Accept-Ranges", "bytes".parse().unwrap());
+    headers.insert("Cross-Origin-Resource-Policy", "cross-origin".parse().unwrap());
 
     // 保留 Content-Length（如果存在）
-    if let Some(len) = content_length {
+    if let Some(ref len) = content_length {
         if let Ok(val) = len.parse() {
             headers.insert("Content-Length", val);
         }
     }
 
+    eprintln!("[proxy] 返回音频流: Content-Type={}, Content-Length={:?}",
+        content_type, content_length);
+
     (headers, Body::from_stream(stream)).into_response()
 }
 
-/// 根据 URL 推断音频 Content-Type
+/// 根据 URL 和响应头推断音频 Content-Type
 fn audio_content_type(url: &str, response: &reqwest::Response) -> String {
-    // 先从扩展名推断
-    if url.ends_with(".flac") {
-        return "audio/flac".to_string();
-    }
-    if url.ends_with(".mp3") {
-        return "audio/mpeg".to_string();
-    }
-    if url.ends_with(".m4a") || url.ends_with(".mp4") {
-        return "audio/mp4".to_string();
-    }
-    if url.ends_with(".ogg") {
-        return "audio/ogg".to_string();
-    }
-    if url.ends_with(".wav") {
-        return "audio/wav".to_string();
+    // 1. 从响应头获取（优先级最高）
+    if let Some(content_type) = response.headers().get("content-type") {
+        if let Ok(ct) = content_type.to_str() {
+            let ct_lower = ct.to_lowercase();
+            // 如果是音频类型，直接返回
+            if ct_lower.starts_with("audio/") {
+                // 统一使用 audio/mpeg，确保兼容性
+                return "audio/mpeg".to_string();
+            }
+            // 如果是明确的非音频类型，继续推断
+            if !ct_lower.contains("octet-stream") && !ct_lower.contains("binary") {
+                // 不是音频类型，继续推断
+            }
+        }
     }
 
-    // 从响应头获取
-    response
-        .headers()
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("audio/mpeg")
-        .to_string()
+    // 2. 从 URL 扩展名推断
+    let url_lower = url.to_lowercase();
+    if url_lower.contains(".flac") {
+        return "audio/mpeg".to_string(); // 统一使用 audio/mpeg
+    }
+    if url_lower.contains(".mp3") {
+        return "audio/mpeg".to_string();
+    }
+    if url_lower.contains(".m4a") || url_lower.contains(".mp4") {
+        return "audio/mpeg".to_string(); // 统一使用 audio/mpeg
+    }
+    if url_lower.contains(".ogg") {
+        return "audio/mpeg".to_string(); // 统一使用 audio/mpeg
+    }
+    if url_lower.contains(".wav") {
+        return "audio/mpeg".to_string(); // 统一使用 audio/mpeg
+    }
+
+    // 3. 从 URL 路径推断（网易云音乐）
+    if url.contains("music.126.net") || url.contains("music.163.com") {
+        return "audio/mpeg".to_string();
+    }
+
+    // 4. 默认使用 audio/mpeg
+    "audio/mpeg".to_string()
 }
