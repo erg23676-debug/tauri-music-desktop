@@ -64,6 +64,11 @@ export function useAudio() {
       playNext();
     };
 
+    const handleError = () => {
+      console.error("音频播放失败，自动切换下一首");
+      playNext();
+    };
+
     const handleProgress = () => {
       if (audio.buffered.length > 0 && audio.duration) {
         setBuffered((audio.buffered.end(0) / audio.duration) * 100);
@@ -73,12 +78,14 @@ export function useAudio() {
     audio.addEventListener("timeupdate", handleTimeUpdate);
     audio.addEventListener("loadedmetadata", handleLoadedMetadata);
     audio.addEventListener("ended", handleEnded);
+    audio.addEventListener("error", handleError);
     audio.addEventListener("progress", handleProgress);
 
     return () => {
       audio.removeEventListener("timeupdate", handleTimeUpdate);
       audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
       audio.removeEventListener("ended", handleEnded);
+      audio.removeEventListener("error", handleError);
       audio.removeEventListener("progress", handleProgress);
       audio.pause();
       audio.src = "";
@@ -114,6 +121,7 @@ export function useAudio() {
         })
         .catch((error) => {
           console.error("获取播放链接失败:", error);
+          playNext();
         });
       return;
     }
