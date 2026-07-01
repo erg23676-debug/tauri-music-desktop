@@ -42,7 +42,7 @@ export function Toast() {
   return (
     <>
       <style>{animationStyles}</style>
-      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2">
+      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[200] flex flex-col items-center gap-2">
         {notifications.map((notification) => {
           const Icon = iconMap[notification.type];
           return (
