@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Search, Play, Clock } from "lucide-react";
+import { Search, Play, Clock, LogOut, ChevronLeft, ChevronRight } from "lucide-react";
 import { useBackgroundStore } from "@/stores/background";
 import { useUserStore } from "@/stores/user";
 import { usePlayerStore } from "@/stores/player";
 import { type MusicProvider, type SearchSong, searchSongs, getSongUrl } from "@/lib/tauri/commands";
 import { openLoginWindow } from "@/lib/tauri/login-window";
 import { getCoverUrl } from "@/config/env";
+import { notify } from "@/stores/notification";
 
 /** 登录配置 */
 const LOGIN_CONFIGS: Record<
@@ -41,12 +42,15 @@ function formatDuration(ms: number): string {
  */
 export default function HomePage() {
   const { setGradientColor, resetGradient } = useBackgroundStore();
-  const { userInfos, isLoggingIn, fetchAllUserInfos } = useUserStore();
+  const { userInfos, isLoggingIn, fetchAllUserInfos, logoutProvider } = useUserStore();
   const { play, setQueue } = usePlayerStore();
 
   const [keyword, setKeyword] = useState("");
   const [searchResults, setSearchResults] = useState<SearchSong[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const pageSize = 20;
 
   const colors = ["#1db954", "#e11d48", "#2563eb", "#ea580c"];
 
@@ -79,15 +83,18 @@ export default function HomePage() {
   };
 
   /** 搜索歌曲 */
-  const handleSearch = async () => {
+  const handleSearch = async (targetPage = 1) => {
     if (!keyword.trim()) return;
 
     setIsSearching(true);
     try {
-      const results = await searchSongs(keyword.trim());
+      const results = await searchSongs(keyword.trim(), targetPage, pageSize);
       setSearchResults(results);
+      setPage(targetPage);
+      setHasMore(results.length >= pageSize);
     } catch (error) {
       console.error("搜索失败:", error);
+      notify.error(`搜索失败: ${error}`);
       setSearchResults([]);
     } finally {
       setIsSearching(false);
@@ -128,7 +135,7 @@ export default function HomePage() {
       });
     } catch (error) {
       console.error("获取播放链接失败:", error);
-      alert("获取播放链接失败，可能需要登录或版权限制");
+      notify.error("获取播放链接失败，可能需要登录或版权限制");
     }
   };
 
@@ -145,36 +152,47 @@ export default function HomePage() {
             const isLoggedIn = !!userInfo;
 
             return (
-              <button
-                key={provider}
-                type="button"
-                onClick={() => handleLogin(provider)}
-                disabled={isLoggingIn[provider]}
-                className="flex items-center gap-3 rounded-lg px-6 py-4 text-white shadow-md transition-all hover:scale-105 hover:shadow-lg disabled:opacity-70 disabled:hover:scale-100"
-                style={{ backgroundColor: config.color }}
-              >
-                {isLoggedIn && userInfo.avatar ? (
-                  <img
-                    src={userInfo.avatar}
-                    alt={userInfo.nickname}
-                    className="h-10 w-10 rounded-full object-cover"
-                  />
-                ) : (
-                  <span className="text-2xl">{config.icon}</span>
+              <div key={provider} className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleLogin(provider)}
+                  disabled={isLoggingIn[provider]}
+                  className="flex items-center gap-3 rounded-lg px-6 py-4 text-white shadow-md transition-all hover:scale-105 hover:shadow-lg disabled:opacity-70 disabled:hover:scale-100"
+                  style={{ backgroundColor: config.color }}
+                >
+                  {isLoggedIn && userInfo.avatar ? (
+                    <img
+                      src={userInfo.avatar}
+                      alt={userInfo.nickname}
+                      className="h-10 w-10 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-2xl">{config.icon}</span>
+                  )}
+                  <div className="text-left">
+                    <div className="font-medium">
+                      {isLoggedIn ? userInfo.nickname : config.name}
+                    </div>
+                    <div className="text-xs opacity-80">
+                      {isLoggingIn[provider]
+                        ? "登录中..."
+                        : isLoggedIn
+                          ? userInfo.vip_label
+                          : "点击登录"}
+                    </div>
+                  </div>
+                </button>
+                {isLoggedIn && (
+                  <button
+                    type="button"
+                    onClick={() => logoutProvider(provider)}
+                    className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                    title="退出登录"
+                  >
+                    <LogOut className="h-5 w-5" />
+                  </button>
                 )}
-                <div className="text-left">
-                  <div className="font-medium">
-                    {isLoggedIn ? userInfo.nickname : config.name}
-                  </div>
-                  <div className="text-xs opacity-80">
-                    {isLoggingIn[provider]
-                      ? "登录中..."
-                      : isLoggedIn
-                        ? userInfo.vip_label
-                        : "点击登录"}
-                  </div>
-                </div>
-              </button>
+              </div>
             );
           },
         )}
@@ -190,14 +208,14 @@ export default function HomePage() {
               type="text"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+              onKeyDown={(e) => e.key === "Enter" && handleSearch(1)}
               placeholder="搜索歌曲、歌手、专辑..."
               className="w-full rounded-lg border bg-background/50 py-2 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
           <button
             type="button"
-            onClick={handleSearch}
+            onClick={() => handleSearch(1)}
             disabled={isSearching || !keyword.trim()}
             className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
@@ -270,6 +288,31 @@ export default function HomePage() {
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* 翻页控件 */}
+        {searchResults.length > 0 && (
+          <div className="mt-4 flex items-center justify-center gap-4">
+            <button
+              type="button"
+              onClick={() => handleSearch(page - 1)}
+              disabled={page <= 1 || isSearching}
+              className="flex items-center gap-1 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              上一页
+            </button>
+            <span className="text-sm text-muted-foreground">第 {page} 页</span>
+            <button
+              type="button"
+              onClick={() => handleSearch(page + 1)}
+              disabled={!hasMore || isSearching}
+              className="flex items-center gap-1 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              下一页
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
         )}
 
