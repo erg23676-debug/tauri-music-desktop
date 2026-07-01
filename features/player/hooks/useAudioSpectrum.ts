@@ -33,7 +33,6 @@ class SpectrumAnalyzer {
     }
 
     try {
-      console.log("[SpectrumAnalyzer] 初始化 AudioContext...");
       this.audioContext = new AudioContext();
 
       if (this.audioContext.state === 'suspended') {
@@ -47,10 +46,9 @@ class SpectrumAnalyzer {
       this.dataArray = new Uint8Array(this.analyser.frequencyBinCount);
       this.isInitialized = true;
 
-      console.log("[SpectrumAnalyzer] ✓ AudioContext 初始化成功:", this.audioContext.state);
       return true;
     } catch (e) {
-      console.error("[SpectrumAnalyzer] ✗ 初始化失败:", e);
+      console.error("[SpectrumAnalyzer] 初始化失败:", e);
       return false;
     }
   }
@@ -69,23 +67,8 @@ class SpectrumAnalyzer {
       return true;
     }
 
-    // 检查音频状态
-    console.log("[SpectrumAnalyzer] 音频状态:", {
-      src: audio.src ? "有" : "无",
-      paused: audio.paused,
-      readyState: audio.readyState,
-      networkState: audio.networkState,
-      currentTime: audio.currentTime,
-    });
-
     // 检查音频是否加载完成
-    if (!audio.src) {
-      console.log("[SpectrumAnalyzer] 音频源为空");
-      return false;
-    }
-
-    if (audio.readyState < 2) {
-      console.log("[SpectrumAnalyzer] 音频未加载完成，readyState:", audio.readyState);
+    if (!audio.src || audio.readyState < 2) {
       return false;
     }
 
@@ -95,28 +78,17 @@ class SpectrumAnalyzer {
     try {
       // 确保 AudioContext 处于运行状态
       if (this.audioContext!.state === 'suspended') {
-        console.log("[SpectrumAnalyzer] 恢复 AudioContext...");
         await this.audioContext!.resume();
       }
 
-      console.log("[SpectrumAnalyzer] 创建 MediaElementAudioSource...");
       this.source = this.audioContext!.createMediaElementSource(audio);
-      console.log("[SpectrumAnalyzer] ✓ MediaElementAudioSource 创建成功");
-
-      console.log("[SpectrumAnalyzer] 连接 source -> analyser...");
       this.source.connect(this.analyser!);
-      console.log("[SpectrumAnalyzer] ✓ source -> analyser 连接成功");
-
-      console.log("[SpectrumAnalyzer] 连接 analyser -> destination...");
       this.analyser!.connect(this.audioContext!.destination);
-      console.log("[SpectrumAnalyzer] ✓ analyser -> destination 连接成功");
 
       this.connectedAudio = audio;
-      console.log("[SpectrumAnalyzer] ✓ 已连接到音频元素, AudioContext 状态:", this.audioContext!.state);
-
       return true;
     } catch (e: any) {
-      console.error("[SpectrumAnalyzer] ✗ 连接失败:", e.message);
+      console.error("[SpectrumAnalyzer] 连接失败:", e.message);
       return false;
     }
   }
@@ -229,13 +201,9 @@ export function useAudioSpectrum(
 
     // 如果还没有连接，尝试连接
     if (!connectedRef.current || analyzer.connectedAudio !== audioRef.current) {
-      console.log("[useAudioSpectrum] 尝试连接音频元素...");
       const connected = await analyzer.connect(audioRef.current);
       if (connected) {
         connectedRef.current = true;
-        console.log("[useAudioSpectrum] ✓ 连接成功");
-      } else {
-        console.log("[useAudioSpectrum] ✗ 连接失败");
       }
     }
 

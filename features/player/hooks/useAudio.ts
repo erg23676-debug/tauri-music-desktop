@@ -26,7 +26,7 @@ async function detectProxyPort(): Promise<number> {
         signal: AbortSignal.timeout(1000),
       });
       // 如果服务器响应（即使是 400 错误），说明端口可用
-      console.log(`[useAudio] 代理服务器端口: ${port}`);
+      // 代理服务器端口检测完成
       return port;
     } catch {
       // 端口不可用，继续尝试下一个
@@ -101,9 +101,6 @@ export function useAudio() {
     attemptFailedRef.current = true;
 
     failCountRef.current += 1;
-    console.error(
-      `[play] ${reason} (${failCountRef.current}/${MAX_FAIL_COUNT})`
-    );
 
     // 显示 Toast 提示
     notify.error(`播放失败: ${reason}`);
@@ -112,9 +109,6 @@ export function useAudio() {
     setTimeout(() => {
       if (failCountRef.current >= MAX_FAIL_COUNT) {
         // 连续失败达上限，停止播放
-        console.error(
-          `[play] 连续失败 ${MAX_FAIL_COUNT} 次，停止播放`
-        );
         notify.error(`连续失败 ${MAX_FAIL_COUNT} 次，停止播放`);
         pause();
         failCountRef.current = 0; // 重置，下次可以重试
@@ -129,9 +123,6 @@ export function useAudio() {
    * 重置失败计数（成功播放时调用）
    */
   const resetFailCount = () => {
-    if (failCountRef.current > 0) {
-      console.log(`[play] 播放成功，重置失败计数`);
-    }
     failCountRef.current = 0;
     hasPlayedSuccessfullyRef.current = true;
   };
@@ -177,13 +168,6 @@ export function useAudio() {
         ? `MediaError code=${error.code}: ${error.message}`
         : "未知播放错误";
 
-      console.error("[useAudio] 音频错误详情:", {
-        错误信息: errorMsg,
-        音频源: target.src,
-        网络状态: target.networkState,
-        准备状态: target.readyState,
-      });
-
       handlePlayFailure(errorMsg);
     };
 
@@ -195,34 +179,27 @@ export function useAudio() {
 
     // 添加加载开始事件
     audio.addEventListener("loadstart", () => {
-      console.log("[useAudio] 开始加载音频:", audio.src);
+      // 音频开始加载
     });
 
     // 添加可以播放事件
     audio.addEventListener("canplay", () => {
-      console.log("[useAudio] 音频可以播放:", {
-        时长: audio.duration,
-        音频源: audio.src,
-      });
+      // 音频可以播放
     });
 
     // 添加加载完成事件
     audio.addEventListener("loadeddata", () => {
-      console.log("[useAudio] 音频数据已加载:", {
-        时长: audio.duration,
-        网络状态: audio.networkState,
-        准备状态: audio.readyState,
-      });
+      // 音频数据已加载
     });
 
     // 添加播放事件
     audio.addEventListener("play", () => {
-      console.log("[useAudio] 音频开始播放");
+      // 音频开始播放
     });
 
     // 添加暂停事件
     audio.addEventListener("pause", () => {
-      console.log("[useAudio] 音频暂停");
+      // 音频暂停
     });
 
     audio.addEventListener("timeupdate", handleTimeUpdate);
@@ -287,12 +264,7 @@ export function useAudio() {
       // Tauri 环境下通过代理服务器播放，避免跨域问题
       const audioSrc = toProxyUrl(audioUrl);
 
-      console.log("[useAudio] 音频源信息:", {
-        原始URL: audioUrl.substring(0, 80) + "...",
-        代理URL: audioSrc.substring(0, 80) + "...",
-        是否通过代理: audioSrc.includes("127.0.0.1:3030"),
-        isTauri,
-      });
+      // 音频源信息
 
       // 注意：不要在这里更新 store 中的 current，会导致无限循环
       // current 变化会触发 useEffect 重新执行
@@ -301,16 +273,13 @@ export function useAudio() {
       audio.load();
 
       if (isPlaying) {
-        console.log("[useAudio] 尝试播放音频...");
         try {
           await audio.play();
-          console.log("[useAudio] ✓ audio.play() 成功");
         } catch (e: any) {
           // 会话熔断
           if (playSessionRef.current !== sessionId) return;
           // AbortError 是正常的（快速切歌导致），不算失败
           if (e.name !== "AbortError") {
-            console.error("[useAudio] ✗ audio.play() 失败:", e.message);
             handlePlayFailure(`播放失败: ${e.message}`);
           }
         }
@@ -331,11 +300,8 @@ export function useAudio() {
       // 初始化频谱分析器（用户交互后）
       initSpectrumAnalyzer();
 
-      audio.play().then(() => {
-        console.log("[useAudio] ✓ 播放成功");
-      }).catch((e) => {
+      audio.play().catch((e) => {
         if (e.name !== "AbortError") {
-          console.error("[useAudio] ✗ 播放失败:", e.message);
           handlePlayFailure(`播放失败: ${e.message}`);
         }
       });
@@ -366,7 +332,7 @@ export function useAudio() {
 
     const audio = audioRef.current;
     audio.currentTime = 0;
-    audio.play().catch(console.error);
+    audio.play().catch(() => {});
     setNeedReplay(false);
   }, [needReplay, setNeedReplay]);
 

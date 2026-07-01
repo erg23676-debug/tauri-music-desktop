@@ -1187,36 +1187,30 @@ export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: 
       const target = spectrumDataRef.current;
       const hasSpectrumData = target.bass > 0.01 || target.mid > 0.01 || target.treble > 0.01;
 
-      // 调试日志：每 120 帧输出一次（约 2 秒）
-      if (Math.floor(time * 60) % 120 === 0) {
-        console.log('[ImmersiveView] 频谱数据:', {
-          hasSpectrumData,
-          bass: target.bass.toFixed(3),
-          mid: target.mid.toFixed(3),
-          treble: target.treble.toFixed(3),
-          energy: target.energy.toFixed(3),
-          isPlaying,
-        });
-      }
-
       if (hasSpectrumData) {
         // 使用频谱数据（Lerp 平滑处理）
-        const lerpFactor = 0.3; // 更快的响应
+        const lerpFactor = 0.2; // 适中的响应速度
         currentVisualRef.current.bass += (target.bass - currentVisualRef.current.bass) * lerpFactor;
         currentVisualRef.current.mid += (target.mid - currentVisualRef.current.mid) * lerpFactor;
         currentVisualRef.current.treble += (target.treble - currentVisualRef.current.treble) * lerpFactor;
 
-        // 增强频谱数据的幅度
-        const boostFactor = 3.0; // 增大到 3 倍
-        uniformsRef.current.uBass.value = Math.min(1, currentVisualRef.current.bass * boostFactor);
-        uniformsRef.current.uMid.value = Math.min(1, currentVisualRef.current.mid * boostFactor);
-        uniformsRef.current.uTreble.value = Math.min(1, currentVisualRef.current.treble * boostFactor);
-        uniformsRef.current.uBeat.value = Math.min(1, target.energy * boostFactor);
-        uniformsRef.current.uEnergy.value = Math.min(1, target.energy * boostFactor);
-        uniformsRef.current.uBurstAmt.value = Math.min(1, target.energy * boostFactor * 0.6);
+        // 非线性映射：增强对比度，使节奏更明显
+        const compress = (v: number) => Math.pow(v, 0.6); // 压缩动态范围
+        const bass = compress(currentVisualRef.current.bass);
+        const mid = compress(currentVisualRef.current.mid);
+        const treble = compress(currentVisualRef.current.treble);
+        const energy = compress(target.energy);
 
-        uniformsRef.current.uIntensity.value = 1.5; // 增加强度
-        uniformsRef.current.uSpeed.value = 1.8; // 增加速度
+        // 应用到 uniforms（适中的增强倍数）
+        uniformsRef.current.uBass.value = bass * 1.5;
+        uniformsRef.current.uMid.value = mid * 1.2;
+        uniformsRef.current.uTreble.value = treble * 1.0;
+        uniformsRef.current.uBeat.value = energy * 1.3;
+        uniformsRef.current.uEnergy.value = energy * 1.2;
+        uniformsRef.current.uBurstAmt.value = energy * 0.8;
+
+        uniformsRef.current.uIntensity.value = 1.2;
+        uniformsRef.current.uSpeed.value = 1.3;
       } else {
         // 没有频谱数据时，使用默认动画
         const t = time;
