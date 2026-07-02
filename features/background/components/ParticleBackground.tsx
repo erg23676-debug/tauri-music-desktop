@@ -4,10 +4,10 @@ import { useEffect, useRef, useCallback } from "react";
 import * as THREE from "three";
 import { useThreeScene, useAnimationLoop } from "../hooks";
 
-const PARTICLE_COUNT = 1000;
-const VELOCITY_SCALE = 0.08;
-const SIZE_MIN = 0.5;
-const SIZE_MAX = 2.5;
+const PARTICLE_COUNT = 1800;
+const VELOCITY_SCALE = 0.5;
+const SIZE_MIN = 1.0;
+const SIZE_MAX = 4.0;
 
 function createDotTexture(): THREE.CanvasTexture {
   const cv = document.createElement("canvas");

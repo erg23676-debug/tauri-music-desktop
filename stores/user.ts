@@ -8,7 +8,24 @@ import {
   type UserInfo,
 } from "@/lib/tauri/commands";
 
-const LOADED_KEY = "user-infos-loaded";
+const STORAGE_KEY = "user-infos-cache";
+
+function loadCache(): { userInfos: Record<MusicProvider, UserInfo | null>; isLoaded: boolean } {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const data = JSON.parse(raw);
+      return { userInfos: data.userInfos ?? { netease: null, qq: null }, isLoaded: !!data.isLoaded };
+    }
+  } catch {}
+  return { userInfos: { netease: null, qq: null }, isLoaded: false };
+}
+
+function saveCache(userInfos: Record<MusicProvider, UserInfo | null>, isLoaded: boolean) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ userInfos, isLoaded }));
+  } catch {}
+}
 
 interface UserState {
   /** 各音源的用户信息缓存 */
@@ -26,16 +43,15 @@ interface UserState {
   clearAllUserInfo: () => void;
 }
 
+const cached = typeof window !== "undefined" ? loadCache() : { userInfos: { netease: null, qq: null } as Record<MusicProvider, UserInfo | null>, isLoaded: false };
+
 export const useUserStore = create<UserState>((set, get) => ({
-  userInfos: {
-    netease: null,
-    qq: null,
-  },
+  userInfos: cached.userInfos,
   isLoggingIn: {
     netease: false,
     qq: false,
   },
-  isLoaded: typeof window !== "undefined" && localStorage.getItem(LOADED_KEY) === "1",
+  isLoaded: cached.isLoaded,
 
   fetchAllUserInfos: async () => {
     // 如果已加载过，直接返回
@@ -45,18 +61,16 @@ export const useUserStore = create<UserState>((set, get) => ({
 
     try {
       const infos = await getAllUserInfos();
-      set({
-        userInfos: {
-          netease: infos.netease?.logged_in ? infos.netease : null,
-          qq: infos.qq?.logged_in ? infos.qq : null,
-        },
-        isLoaded: true,
-      });
-      localStorage.setItem(LOADED_KEY, "1");
+      const userInfos = {
+        netease: infos.netease?.logged_in ? infos.netease : null,
+        qq: infos.qq?.logged_in ? infos.qq : null,
+      };
+      set({ userInfos, isLoaded: true });
+      saveCache(userInfos, true);
     } catch (error) {
       console.error("获取用户信息失败:", error);
       set({ isLoaded: true }); // 即使失败也标记为已加载，避免重复请求
-      localStorage.setItem(LOADED_KEY, "1");
+      saveCache(get().userInfos, true);
     }
   },
 
@@ -64,9 +78,11 @@ export const useUserStore = create<UserState>((set, get) => ({
     try {
       await logout(provider);
       // 清除该平台的缓存
-      set((state) => ({
-        userInfos: { ...state.userInfos, [provider]: null },
-      }));
+      set((state) => {
+        const userInfos = { ...state.userInfos, [provider]: null };
+        saveCache(userInfos, state.isLoaded);
+        return { userInfos };
+      });
     } catch (error) {
       console.error(`退出 ${provider} 登录失败:`, error);
     }
@@ -77,6 +93,6 @@ export const useUserStore = create<UserState>((set, get) => ({
       userInfos: { netease: null, qq: null },
       isLoaded: false,
     });
-    localStorage.removeItem(LOADED_KEY);
+    localStorage.removeItem(STORAGE_KEY);
   },
 }));
