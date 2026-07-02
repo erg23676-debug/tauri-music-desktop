@@ -22,7 +22,6 @@ export function useLyrics() {
 
     try {
       const lyricsData = await getLyrics(provider, platformId);
-      console.log("[lyrics] 接收到歌词数据:", JSON.stringify(lyricsData, null, 2));
       setLyrics(lyricsData);
     } catch (err) {
       setError("加载歌词失败");

@@ -19,6 +19,7 @@ export interface AudioSpectrum {
 class SpectrumAnalyzer {
   private audioContext: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
+  private gainNode: GainNode | null = null;
   private dataArray: Uint8Array | null = null;
   private source: MediaElementAudioSourceNode | null = null;
   private connectedAudio: HTMLAudioElement | null = null;
@@ -43,6 +44,9 @@ class SpectrumAnalyzer {
       this.analyser.fftSize = 256;
       this.analyser.smoothingTimeConstant = 0.8;
 
+      this.gainNode = this.audioContext.createGain();
+      this.gainNode.gain.value = 1.0;
+
       this.dataArray = new Uint8Array(this.analyser.frequencyBinCount);
       this.isInitialized = true;
 
@@ -50,6 +54,15 @@ class SpectrumAnalyzer {
     } catch (e) {
       console.error("[SpectrumAnalyzer] 初始化失败:", e);
       return false;
+    }
+  }
+
+  /**
+   * 设置音量（通过 GainNode）
+   */
+  setVolume(volume: number): void {
+    if (this.gainNode) {
+      this.gainNode.gain.value = volume;
     }
   }
 
@@ -62,8 +75,8 @@ class SpectrumAnalyzer {
       if (!initialized) return false;
     }
 
-    // 如果已经连接到同一个音频元素，跳过
-    if (this.connectedAudio === audio && this.audioContext?.state === 'running') {
+    // 如果已经连接到同一个音频元素，直接返回
+    if (this.connectedAudio === audio && this.source) {
       return true;
     }
 
@@ -72,8 +85,13 @@ class SpectrumAnalyzer {
       return false;
     }
 
-    // 断开旧连接
-    this.disconnectSource();
+    // 检查音频元素是否已经有 source node
+    // 如果是，我们无法重新创建，只能重用
+    if (this.connectedAudio === audio && !this.source) {
+      // 这种情况不应该发生，但如果发生了，我们需要重新创建
+      // 但由于 Web Audio API 的限制，我们无法重新创建
+      return false;
+    }
 
     try {
       // 确保 AudioContext 处于运行状态
@@ -81,13 +99,25 @@ class SpectrumAnalyzer {
         await this.audioContext!.resume();
       }
 
+      // 创建新的 source node
       this.source = this.audioContext!.createMediaElementSource(audio);
-      this.source.connect(this.analyser!);
+      // source -> gainNode -> analyser -> destination
+      this.source.connect(this.gainNode!);
+      this.gainNode!.connect(this.analyser!);
       this.analyser!.connect(this.audioContext!.destination);
+
+      // 音频元素音量设为1，通过 GainNode 控制音量
+      audio.volume = 1.0;
 
       this.connectedAudio = audio;
       return true;
     } catch (e: any) {
+      // 如果错误是因为已经关联了 source node，尝试重用
+      if (e.message.includes("already associated")) {
+        // 音频元素已经关联了 source node，我们无法重新创建
+        // 这种情况下，我们需要等待音频元素重新创建
+        return false;
+      }
       console.error("[SpectrumAnalyzer] 连接失败:", e.message);
       return false;
     }
@@ -160,17 +190,27 @@ class SpectrumAnalyzer {
 // 全局分析器实例
 let analyzer: SpectrumAnalyzer | null = null;
 let initPromise: Promise<boolean> | null = null;
+let globalConnectedAudio: HTMLAudioElement | null = null;
 
 /**
  * 初始化频谱分析器（必须在用户交互后调用）
  */
 export async function initSpectrumAnalyzer(): Promise<boolean> {
-  if (analyzer?.isInitialized) return true;
+  if (analyzer) return true;
   if (initPromise) return initPromise;
 
   analyzer = new SpectrumAnalyzer();
   initPromise = analyzer.init();
   return initPromise;
+}
+
+/**
+ * 设置频谱分析器音量（通过 GainNode）
+ */
+export function setSpectrumVolume(volume: number): void {
+  if (analyzer) {
+    analyzer.setVolume(volume);
+  }
 }
 
 /**
@@ -183,7 +223,6 @@ export function useAudioSpectrum(
 ) {
   const frameRef = useRef<number>(0);
   const callbackRef = useRef(onSpectrum);
-  const connectedRef = useRef(false);
 
   callbackRef.current = onSpectrum;
 
@@ -194,23 +233,25 @@ export function useAudioSpectrum(
     }
 
     // 如果还没有初始化，等待初始化
-    if (!analyzer?.isInitialized) {
+    if (!analyzer) {
       frameRef.current = requestAnimationFrame(updateSpectrum);
       return;
     }
 
-    // 如果还没有连接，尝试连接
-    if (!connectedRef.current || analyzer.connectedAudio !== audioRef.current) {
+    // 如果还没有连接或音频元素变化，尝试连接
+    if (globalConnectedAudio !== audioRef.current) {
       const connected = await analyzer.connect(audioRef.current);
       if (connected) {
-        connectedRef.current = true;
+        globalConnectedAudio = audioRef.current;
       }
     }
 
     // 获取频谱数据
-    const spectrum = analyzer.getSpectrum();
-    if (spectrum) {
-      callbackRef.current(spectrum);
+    if (globalConnectedAudio === audioRef.current) {
+      const spectrum = analyzer.getSpectrum();
+      if (spectrum) {
+        callbackRef.current(spectrum);
+      }
     }
 
     frameRef.current = requestAnimationFrame(updateSpectrum);
@@ -232,6 +273,7 @@ export function useAudioSpectrum(
         analyzer.disconnect();
         analyzer = null;
         initPromise = null;
+        globalConnectedAudio = null;
       }
     };
   }, []);

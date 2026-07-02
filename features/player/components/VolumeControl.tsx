@@ -34,7 +34,7 @@ export function VolumeControl() {
   };
 
   // 计算滑块背景渐变
-  const currentVolume = isMuted ? 0 : volume;
+  const currentVolume = isMuted ? 0 : Math.round(volume);
   const sliderBackground = `linear-gradient(to right, var(--primary) 0%, var(--primary) ${currentVolume}%, rgba(0, 0, 0, 0.2) ${currentVolume}%, rgba(0, 0, 0, 0.2) 100%)`;
 
   const handleMouseEnter = useCallback(() => {

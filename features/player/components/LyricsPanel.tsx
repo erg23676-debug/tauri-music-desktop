@@ -46,8 +46,8 @@ function getLyricLineProgress(
 
   // 没有逐字数据时，使用均匀分配
   // 计算下一行的开始时间
-  const nextT = nextLine && nextLine.t > line.t
-    ? nextLine.t
+  const nextT = nextLine && nextLine.time > line.time
+    ? nextLine.time
     : line.time + (line.duration || 4.8);
 
   // 计算当前行的持续时间（最小 0.75 秒）
@@ -138,29 +138,6 @@ export function LyricsPanel({ visible }: LyricsPanelProps) {
   useEffect(() => {
     if (visible) {
       updateCurrentLine(currentTime);
-
-      // 调试日志：每秒输出一次
-      if (Math.random() < 0.1) {
-        const currentLine = lyrics[currentLineIndex];
-        if (currentLine) {
-          const nextLine = lyrics[currentLineIndex + 1];
-          const progress = getLyricLineProgress(currentLine, nextLine, currentTime);
-          const wordStates = getWordHighlightStates(currentLine, nextLine, currentTime);
-          const activeCount = wordStates.filter(s => s.active).length;
-          const hasWords = currentLine.words && currentLine.words.length > 0;
-
-          console.log('[lyrics] 高亮状态:', {
-            currentTime: currentTime.toFixed(3),
-            lineTime: currentLine.time.toFixed(2),
-            lineText: currentLine.text,
-            hasWords,
-            progress: progress.toFixed(3),
-            activeCount,
-            totalWords: wordStates.length,
-            duration: currentLine.duration?.toFixed(2) || '无',
-          });
-        }
-      }
     }
   }, [visible, currentTime, updateCurrentLine, lyrics, currentLineIndex]);
 
@@ -224,16 +201,6 @@ export function LyricsPanel({ visible }: LyricsPanelProps) {
               const wordStates = isCurrentLine
                 ? getWordHighlightStates(line, nextLine, currentTime)
                 : [];
-
-              // 调试日志：当前行
-              if (isCurrentLine && Math.random() < 0.1) {
-                const activeCount = wordStates.filter(s => s.active).length;
-                console.log('[lyrics] 渲染当前行:', {
-                  text: line.text,
-                  activeCount,
-                  totalWords: wordStates.length,
-                });
-              }
 
               return (
                 <div

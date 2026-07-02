@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePlayerStore } from "@/stores/player";
 import { getSongUrl } from "@/lib/tauri/commands";
-import { initSpectrumAnalyzer } from "./useAudioSpectrum";
+import { initSpectrumAnalyzer, setSpectrumVolume } from "./useAudioSpectrum";
 import { notify } from "@/stores/notification";
 
 /** 判断是否在 Tauri 环境中 */
@@ -313,7 +313,9 @@ export function useAudio() {
   useEffect(() => {
     if (!audioRef.current) return;
 
-    audioRef.current.volume = isMuted ? 0 : volume / 100;
+    const newVolume = isMuted ? 0 : volume / 100;
+    audioRef.current.volume = newVolume;
+    setSpectrumVolume(newVolume);
   }, [volume, isMuted]);
 
   // 当用户 seek 时，同步到音频
