@@ -192,11 +192,13 @@ export function useAudio() {
     audio.addEventListener("play", () => {
       cancelAnimationFrame(animFrameId);
       animFrameId = requestAnimationFrame(updateTime);
+      usePlayerStore.setState({ isPlaying: true });
     });
 
-    // 添加暂停事件 - 停止高频更新
+    // 添加暂停事件 - 停止高频更新，同步状态
     audio.addEventListener("pause", () => {
       cancelAnimationFrame(animFrameId);
+      usePlayerStore.setState({ isPlaying: false });
     });
 
     audio.addEventListener("timeupdate", handleTimeUpdate);
