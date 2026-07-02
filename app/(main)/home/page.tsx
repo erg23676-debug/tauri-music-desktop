@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Search, Play, Clock, LogOut, ChevronLeft, ChevronRight } from "lucide-react";
-import { useBackgroundStore } from "@/stores/background";
 import { useUserStore } from "@/stores/user";
 import { usePlayerStore } from "@/stores/player";
 import { type MusicProvider, type SearchSong, searchSongs, getSongUrl } from "@/lib/tauri/commands";
@@ -41,7 +40,6 @@ function formatDuration(ms: number): string {
  * 提供网易云音乐和QQ音乐的登录入口，以及搜索功能。
  */
 export default function HomePage() {
-  const { setGradientColor, resetGradient } = useBackgroundStore();
   const { userInfos, isLoggingIn, fetchAllUserInfos, logoutProvider } = useUserStore();
   const { play, setQueue } = usePlayerStore();
 
@@ -51,8 +49,6 @@ export default function HomePage() {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const pageSize = 20;
-
-  const colors = ["#1db954", "#e11d48", "#2563eb", "#ea580c"];
 
   // 检查登录状态并获取用户信息（只调用一次后端接口）
   useEffect(() => {
@@ -324,28 +320,7 @@ export default function HomePage() {
         )}
       </div>
 
-      {/* 原有的渐变背景演示 */}
-      <div className="mt-8 border-t pt-6">
-        <p className="text-sm text-muted-foreground">渐变背景演示</p>
-        <div className="mt-4 flex items-center gap-2">
-          {colors.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setGradientColor(c)}
-              style={{ backgroundColor: c }}
-              className="h-8 w-8 rounded-full ring-offset-2 hover:ring-2 hover:ring-ring"
-            />
-          ))}
-          <button
-            type="button"
-            onClick={resetGradient}
-            className="ml-2 rounded-md px-3 py-1.5 text-sm text-foreground hover:bg-muted"
-          >
-            清除
-          </button>
-        </div>
-      </div>
+      {/* Three.js 动态粒子背景已替换渐变背景 */}
 
       <div className="mt-6">
         <Link

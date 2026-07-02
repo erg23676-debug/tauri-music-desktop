@@ -8,6 +8,8 @@ import {
   type UserInfo,
 } from "@/lib/tauri/commands";
 
+const LOADED_KEY = "user-infos-loaded";
+
 interface UserState {
   /** 各音源的用户信息缓存 */
   userInfos: Record<MusicProvider, UserInfo | null>;
@@ -33,7 +35,7 @@ export const useUserStore = create<UserState>((set, get) => ({
     netease: false,
     qq: false,
   },
-  isLoaded: false,
+  isLoaded: typeof window !== "undefined" && localStorage.getItem(LOADED_KEY) === "1",
 
   fetchAllUserInfos: async () => {
     // 如果已加载过，直接返回
@@ -50,9 +52,11 @@ export const useUserStore = create<UserState>((set, get) => ({
         },
         isLoaded: true,
       });
+      localStorage.setItem(LOADED_KEY, "1");
     } catch (error) {
       console.error("获取用户信息失败:", error);
       set({ isLoaded: true }); // 即使失败也标记为已加载，避免重复请求
+      localStorage.setItem(LOADED_KEY, "1");
     }
   },
 
@@ -73,5 +77,6 @@ export const useUserStore = create<UserState>((set, get) => ({
       userInfos: { netease: null, qq: null },
       isLoaded: false,
     });
+    localStorage.removeItem(LOADED_KEY);
   },
 }));
