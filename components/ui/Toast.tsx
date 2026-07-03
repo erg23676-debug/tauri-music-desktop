@@ -1,21 +1,7 @@
 "use client";
 
-import { CheckCircle, AlertCircle, AlertTriangle, Info } from "lucide-react";
-import { useNotificationStore, type NotificationType } from "@/stores/notification";
-
-const iconMap: Record<NotificationType, typeof CheckCircle> = {
-  success: CheckCircle,
-  error: AlertCircle,
-  warning: AlertTriangle,
-  info: Info,
-};
-
-const colorMap: Record<NotificationType, string> = {
-  success: "bg-green-500/90 text-white",
-  error: "bg-red-500/90 text-white",
-  warning: "bg-yellow-500/90 text-white",
-  info: "bg-blue-500/90 text-white",
-};
+import { useNotificationStore } from "@/stores/notification";
+import { LiquidGlass } from "@/components/ui";
 
 const animationStyles = `
   @keyframes toast-in {
@@ -42,19 +28,19 @@ export function Toast() {
   return (
     <>
       <style>{animationStyles}</style>
-      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[200] flex flex-col items-center gap-2">
-        {notifications.map((notification) => {
-          const Icon = iconMap[notification.type];
-          return (
-            <div
-              key={notification.id}
-              className={`${notification.isExiting ? "toast-exit" : "toast-enter"} flex items-center gap-2 rounded-full px-4 py-2 shadow-lg ${colorMap[notification.type]}`}
-            >
-              <Icon className="h-4 w-4" />
-              <p className="text-sm">{notification.message}</p>
-            </div>
-          );
-        })}
+      <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[200] flex flex-col items-center gap-2">
+        {notifications.map((notification) => (
+          <div
+            key={notification.id}
+            className={`${notification.isExiting ? "toast-exit" : "toast-enter"}`}
+          >
+            <LiquidGlass borderRadius={999}>
+              <p className="px-4 py-2 text-sm text-foreground">
+                {notification.message}
+              </p>
+            </LiquidGlass>
+          </div>
+        ))}
       </div>
     </>
   );
