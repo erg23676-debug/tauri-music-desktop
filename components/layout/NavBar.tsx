@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import {
   Home,
   Search,
@@ -14,12 +14,12 @@ import { useUserStore } from "@/stores/user";
 import { type MusicProvider } from "@/lib/tauri/commands";
 import { GlassPill } from "@/components/ui";
 import { ProviderToggle } from "@/components/layout/ProviderToggle";
+import { SearchExpand } from "@/components/layout/SearchExpand";
 import { UserWindow } from "@/components/layout/UserWindow";
 
-/** 导航项配置：路径、标签、图标。与 (main) 路由分组下的页面一一对应。 */
+/** 导航项配置：路径、标签、图标。搜索项单独处理（展开为搜索框）。 */
 const NAV_ITEMS = [
   { href: "/home", label: "首页", icon: Home },
-  { href: "/search", label: "搜索", icon: Search },
   { href: "/playlist", label: "歌单", icon: ListMusic },
 ] as const;
 
@@ -38,7 +38,10 @@ export const NAV_BAR_HEIGHT = 36;
 export function NavBar() {
   const [isMounted, setIsMounted] = useState(false);
   const [showUserWindow, setShowUserWindow] = useState(false);
+  const [searchMode, setSearchMode] = useState(false);
+  const [keyword, setKeyword] = useState("");
   const rightAreaRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
   const pathname = usePathname();
   const userInfos = useUserStore((s) => s.userInfos);
 
@@ -48,6 +51,18 @@ export function NavBar() {
     ? PROVIDER_PRIORITY.map((p) => userInfos[p]).find((u) => u?.logged_in)
     : null;
 
+  /** 提交搜索：跳转到 /search 并携带关键词 */
+  const handleSearch = () => {
+    if (!keyword.trim()) return;
+    router.push(`/search?q=${encodeURIComponent(keyword.trim())}`);
+  };
+
+  /** 关闭搜索框并清空 */
+  const closeSearch = () => {
+    setSearchMode(false);
+    setKeyword("");
+  };
+
   return (
     <nav
       className="absolute inset-x-0 top-0 z-20 flex items-center px-4"
@@ -56,31 +71,59 @@ export function NavBar() {
       {/* 左区：音源切换开关（决定接口取哪个平台数据） */}
       <ProviderToggle />
 
-      {/* 中区：页面导航。整体胶囊形液态玻璃容器，绝对定位到整页水平中心 */}
-      <div className="absolute left-1/2 -translate-x-1/2">
-        <GlassPill contentClassName="gap-1 px-1 py-1">
-          <ul className="flex items-center gap-1">
-            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-              const active =
-                pathname === href || pathname.startsWith(`${href}/`);
-              return (
-                <li key={href}>
-                  <Link
-                    href={href}
-                    className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors ${
-                      active
-                        ? "bg-primary/15 text-primary"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    <span>{label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </GlassPill>
+      {/* 中区：导航胶囊 / 搜索框（展开动画切换） */}
+      <div className="absolute left-1/2 top-0 h-full -translate-x-1/2 flex items-stretch">
+        {searchMode ? (
+          /* 搜索框模式：从搜索项宽度展开的输入框 */
+          <SearchExpand
+            keyword={keyword}
+            setKeyword={setKeyword}
+            onSearch={handleSearch}
+            onClose={closeSearch}
+          />
+        ) : (
+          /* 导航胶囊模式 */
+          <div className="animate-nav-collapse">
+          <GlassPill contentClassName="gap-1 px-1 py-1">
+            <ul className="flex items-center gap-1">
+              {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+                const active =
+                  pathname === href || pathname.startsWith(`${href}/`);
+                return (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors ${
+                        active
+                          ? "bg-primary/15 text-primary"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                      <span>{label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+              {/* 搜索按钮：点击展开搜索框 */}
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setSearchMode(true)}
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors ${
+                    pathname === "/search" || pathname.startsWith("/search/")
+                      ? "bg-primary/15 text-primary"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  <Search className="h-4 w-4" />
+                  <span>搜索</span>
+                </button>
+              </li>
+            </ul>
+          </GlassPill>
+          </div>
+        )}
       </div>
 
       {/* 右区：用户信息 + 设置按钮，整体液态玻璃胶囊，推到最右 */}
@@ -103,7 +146,7 @@ export function NavBar() {
                 <User className="h-3.5 w-3.5" />
               </span>
             )}
-            <span className="max-w-[8rem] truncate text-sm text-foreground">
+            <span className="max-w-[8rem] truncate text-xs text-foreground">
               {activeUser ? activeUser.nickname : "未登录"}
             </span>
           </button>
