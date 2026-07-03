@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -14,6 +14,7 @@ import { useUserStore } from "@/stores/user";
 import { type MusicProvider } from "@/lib/tauri/commands";
 import { GlassPill } from "@/components/ui";
 import { ProviderToggle } from "@/components/layout/ProviderToggle";
+import { UserWindow } from "@/components/layout/UserWindow";
 
 /** 导航项配置：路径、标签、图标。与 (main) 路由分组下的页面一一对应。 */
 const NAV_ITEMS = [
@@ -36,14 +37,13 @@ export const NAV_BAR_HEIGHT = 36;
  */
 export function NavBar() {
   const [isMounted, setIsMounted] = useState(false);
+  const [showUserWindow, setShowUserWindow] = useState(false);
+  const rightAreaRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const userInfos = useUserStore((s) => s.userInfos);
 
-  // 挂载标记：服务端和客户端首次渲染统一走 SSR 安全分支（"未登录"），
-  // 挂载后再读取 localStorage 缓存的用户信息，避免 hydration 不匹配。
   useEffect(() => setIsMounted(true), []);
 
-  // 按优先级挑第一个已登录的用户展示；都没有则 null。
   const activeUser = isMounted
     ? PROVIDER_PRIORITY.map((p) => userInfos[p]).find((u) => u?.logged_in)
     : null;
@@ -84,10 +84,11 @@ export function NavBar() {
       </div>
 
       {/* 右区：用户信息 + 设置按钮，整体液态玻璃胶囊，推到最右 */}
-      <div className="ml-auto">
+      <div className="ml-auto" ref={rightAreaRef}>
         <GlassPill contentClassName="gap-1 py-1 pl-1 pr-1.5">
-          <Link
-            href="/profile"
+          <button
+            type="button"
+            onClick={() => setShowUserWindow((v) => !v)}
             className="flex cursor-pointer items-center gap-2 rounded-full py-0.5 pl-1 pr-2 transition-colors hover:bg-muted/60"
             title={activeUser ? activeUser.nickname : "未登录"}
           >
@@ -105,7 +106,7 @@ export function NavBar() {
             <span className="max-w-[8rem] truncate text-sm text-foreground">
               {activeUser ? activeUser.nickname : "未登录"}
             </span>
-          </Link>
+          </button>
 
           <span className="h-4 w-px flex-none bg-border" />
 
@@ -118,6 +119,13 @@ export function NavBar() {
           </Link>
         </GlassPill>
       </div>
+
+      {/* 用户信息浮层（胶囊下方，失焦自动消失） */}
+      <UserWindow
+        isOpen={showUserWindow}
+        onClose={() => setShowUserWindow(false)}
+        triggerRef={rightAreaRef}
+      />
     </nav>
   );
 }

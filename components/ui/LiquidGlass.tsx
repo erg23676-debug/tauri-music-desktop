@@ -18,16 +18,21 @@ export function GlassPill({
   className = "",
   contentClassName = "",
   stretch = false,
+  active = false,
 }: {
   children: React.ReactNode;
   className?: string;
   contentClassName?: string;
   stretch?: boolean;
+  /** 激活态：触发器高亮（如下拉菜单打开时） */
+  active?: boolean;
 }) {
   return (
     <LiquidGlass
       borderRadius={999}
-      className={`${stretch ? "self-stretch" : ""} ${className}`}
+      className={`${stretch ? "self-stretch" : ""} ${
+        active ? "ring-1 ring-ring/40" : ""
+      } ${className}`}
     >
       <div
         className={`flex items-center ${stretch ? "h-full" : ""} ${contentClassName}`}
