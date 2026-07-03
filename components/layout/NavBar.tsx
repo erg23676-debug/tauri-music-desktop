@@ -17,12 +17,6 @@ import { ProviderToggle } from "@/components/layout/ProviderToggle";
 import { SearchExpand } from "@/components/layout/SearchExpand";
 import { UserWindow } from "@/components/layout/UserWindow";
 
-/** 导航项配置：路径、标签、图标。搜索项单独处理（展开为搜索框）。 */
-const NAV_ITEMS = [
-  { href: "/home", label: "首页", icon: Home },
-  { href: "/playlist", label: "歌单", icon: ListMusic },
-] as const;
-
 /** 优先展示的音源顺序：用于在顶栏右侧挑一个已登录用户展示。 */
 const PROVIDER_PRIORITY: MusicProvider[] = ["netease", "qq"];
 
@@ -39,6 +33,7 @@ export function NavBar() {
   const [isMounted, setIsMounted] = useState(false);
   const [showUserWindow, setShowUserWindow] = useState(false);
   const [searchMode, setSearchMode] = useState(false);
+  const [searchClosing, setSearchClosing] = useState(false);
   const [keyword, setKeyword] = useState("");
   const rightAreaRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -57,10 +52,16 @@ export function NavBar() {
     router.push(`/search?q=${encodeURIComponent(keyword.trim())}`);
   };
 
-  /** 关闭搜索框并清空 */
+  /** 关闭搜索框：收缩动画结束后调用，重置状态 */
   const closeSearch = () => {
     setSearchMode(false);
+    setSearchClosing(false);
     setKeyword("");
+  };
+
+  /** 触发关闭：通知父组件开始 closing 阶段（导航项提前淡入） */
+  const startClose = () => {
+    setSearchClosing(true);
   };
 
   return (
@@ -71,57 +72,81 @@ export function NavBar() {
       {/* 左区：音源切换开关（决定接口取哪个平台数据） */}
       <ProviderToggle />
 
-      {/* 中区：导航胶囊 / 搜索框（展开动画切换） */}
-      <div className="absolute left-1/2 top-0 h-full -translate-x-1/2 flex items-stretch">
-        {searchMode ? (
-          /* 搜索框模式：从搜索项宽度展开的输入框 */
-          <SearchExpand
-            keyword={keyword}
-            setKeyword={setKeyword}
-            onSearch={handleSearch}
-            onClose={closeSearch}
-          />
-        ) : (
-          /* 导航胶囊模式 */
-          <div className="animate-nav-collapse">
-          <GlassPill contentClassName="gap-1 px-1 py-1">
-            <ul className="flex items-center gap-1">
-              {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-                const active =
-                  pathname === href || pathname.startsWith(`${href}/`);
-                return (
-                  <li key={href}>
-                    <Link
-                      href={href}
-                      className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors ${
-                        active
-                          ? "bg-primary/15 text-primary"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" />
-                      <span>{label}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-              {/* 搜索按钮：点击展开搜索框 */}
-              <li>
-                <button
-                  type="button"
-                  onClick={() => setSearchMode(true)}
-                  className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors ${
-                    pathname === "/search" || pathname.startsWith("/search/")
-                      ? "bg-primary/15 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
-                >
-                  <Search className="h-4 w-4" />
-                  <span>搜索</span>
-                </button>
-              </li>
-            </ul>
-          </GlassPill>
+      {/* 中区：导航胶囊 / 搜索输入框（绝对定位重叠在同一中心，互不影响布局） */}
+      <div className="absolute left-1/2 top-0 h-full -translate-x-1/2">
+        {/* 导航胶囊 */}
+        {(!searchMode || searchClosing) && (
+          <div
+            className={`absolute left-1/2 top-0 flex h-full -translate-x-1/2 items-stretch transition-all duration-300 ease-out ${
+              searchClosing
+                ? "opacity-100 scale-100"
+                : searchMode
+                  ? "opacity-0 scale-90 pointer-events-none"
+                  : "opacity-100 scale-100"
+            }`}
+          >
+            <GlassPill contentClassName="gap-1 px-1 py-1">
+              <ul className="flex h-full items-center gap-1 whitespace-nowrap">
+                {/* 首页 */}
+                <li>
+                  <Link
+                    href="/home"
+                    className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm transition-colors ${
+                      pathname === "/home" || pathname.startsWith("/home/")
+                        ? "bg-primary/15 text-primary"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    <Home className="h-4 w-4" />
+                    <span>首页</span>
+                  </Link>
+                </li>
+
+                {/* 搜索按钮 */}
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setSearchMode(true)}
+                    className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm transition-colors ${
+                      pathname === "/search" || pathname.startsWith("/search/")
+                        ? "bg-primary/15 text-primary"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    <Search className="h-4 w-4" />
+                    <span>搜索</span>
+                  </button>
+                </li>
+
+                {/* 歌单 */}
+                <li>
+                  <Link
+                    href="/playlist"
+                    className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm transition-colors ${
+                      pathname === "/playlist" || pathname.startsWith("/playlist/")
+                        ? "bg-primary/15 text-primary"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    <ListMusic className="h-4 w-4" />
+                    <span>歌单</span>
+                  </Link>
+                </li>
+              </ul>
+            </GlassPill>
+          </div>
+        )}
+
+        {/* 搜索输入框：绝对定位在同一中心，独立 LiquidGlass 胶囊 */}
+        {searchMode && (
+          <div className="absolute left-1/2 top-0 h-full -translate-x-1/2">
+            <SearchExpand
+              keyword={keyword}
+              setKeyword={setKeyword}
+              onSearch={handleSearch}
+              onClose={closeSearch}
+              onStartClose={startClose}
+            />
           </div>
         )}
       </div>

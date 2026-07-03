@@ -50,7 +50,7 @@ export function LiquidGlass({
 }: LiquidGlassProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState({ x: 0, y: 0 });
-  const [opacity, setOpacity] = useState(0);
+  const [hoverOpacity, setHoverOpacity] = useState(0);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!containerRef.current) return;
@@ -67,9 +67,10 @@ export function LiquidGlass({
     <div
       ref={containerRef}
       onMouseMove={handleMouseMove}
-      onMouseEnter={() => setOpacity(1)}
-      onMouseLeave={() => setOpacity(0)}
+      onMouseEnter={() => setHoverOpacity(1)}
+      onMouseLeave={() => setHoverOpacity(0)}
       className={`liquid-glass-wrapper ${className}`}
+      style={{ borderRadius: r }}
     >
       {/* 视觉背景层：负责模糊、高级流光，且只有这里需要 overflow: hidden 来裁剪流光边界 */}
       <div className="liquid-glass-bg-layer" style={{ borderRadius: r }}>
@@ -78,14 +79,14 @@ export function LiquidGlass({
           style={{
             left: `${coords.x}px`,
             top: `${coords.y}px`,
-            opacity: opacity,
+            opacity: hoverOpacity,
           }}
         />
         <div className="liquid-glass-rim" style={{ borderRadius: r }} />
       </div>
       
       {/* 纯粹的内容层：继承尺寸，默认 overflow: visible，你的音乐组件元素溢出再也不会被裁剪 */}
-      <div className="liquid-glass-content-layer">
+      <div className="liquid-glass-content-layer" style={{ borderRadius: r }}>
         {children}
       </div>
     </div>

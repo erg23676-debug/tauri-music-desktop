@@ -69,7 +69,7 @@ export function PlayerContainer({ audioRef }: PlayerContainerProps) {
     <>
       <div className="fixed bottom-2 left-0 right-0 z-50 select-none">
         {/* 播放器主容器 */}
-        <div className="relative mx-auto w-full max-w-5xl px-4">
+        <div className="relative mx-auto w-full px-4 ">
           {/* 液态玻璃背景 */}
           <LiquidGlass borderRadius={12}>
             {/* 进度条 - 顶部 */}

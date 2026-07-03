@@ -137,39 +137,21 @@ body {
   animation: slide-in-from-right 0.3s ease-out;
 }
 
-/* 搜索框展开动画：从搜索 item 宽度向两边扩大到完整宽度 */
+/* 搜索框展开动画：从搜索按钮宽度平滑扩大到输入框宽度 */
 @keyframes search-expand {
   from {
     width: 80px;
-    opacity: 0.5;
   }
   to {
-    width: 380px;
-    opacity: 1;
+    width: 320px;
   }
 }
 
 .animate-search-expand {
-  animation: search-expand 0.3s cubic-bezier(0.21, 1.02, 0.73, 1) forwards;
+  animation: search-expand 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   overflow: hidden;
   white-space: nowrap;
-}
-
-/* 导航胶囊恢复动画：从搜索框宽度收缩回导航胶囊 */
-@keyframes nav-collapse {
-  from {
-    transform: scaleX(0.6);
-    opacity: 0;
-  }
-  to {
-    transform: scaleX(1);
-    opacity: 1;
-  }
-}
-
-.animate-nav-collapse {
-  animation: nav-collapse 0.3s cubic-bezier(0.21, 1.02, 0.73, 1) forwards;
-  transform-origin: center;
+  will-change: width;
 }
 
 /* ========== 液态玻璃 (Liquid Glass) ========== */
