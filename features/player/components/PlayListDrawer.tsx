@@ -76,34 +76,35 @@ export function PlayListDrawer({ isOpen, onClose }: PlayListDrawerProps) {
   return (
     <div
       data-playlist-drawer
-      className={`fixed right-6 top-1/2 -translate-y-1/2 z-[70] w-96 h-[65vh] flex flex-col transition-transform duration-300 ease-out ${
+      className={`fixed right-6 top-1/2 -translate-y-1/2 z-[70] w-96 h-[65vh] flex flex-col overflow-hidden transition-transform duration-300 ease-out ${
         isAnimating
           ? "translate-x-0"
           : "translate-x-[110%]"
       }`}
     >
-      <LiquidGlass borderRadius={12} className="h-full flex flex-col">
-        {/* 头部 */}
-        <div className="flex items-center justify-between px-4 py-3">
-          <h2 className="text-sm font-semibold text-foreground">
-            播放列表
-            <span className="ml-2 text-xs text-muted-foreground">
-              ({queue.length} 首)
-            </span>
-          </h2>
-          {queue.length > 0 && (
-            <button
-              type="button"
-              onClick={clearQueue}
-              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-            >
-              清空
-            </button>
-          )}
-        </div>
+      <LiquidGlass borderRadius={12} className="h-full overflow-hidden">
+        <div className="flex h-full flex-col">
+          {/* 头部 */}
+          <div className="flex flex-none items-center justify-between px-4 py-3">
+            <h2 className="text-sm font-semibold text-foreground">
+              播放列表
+              <span className="ml-2 text-xs text-muted-foreground">
+                ({queue.length} 首)
+              </span>
+            </h2>
+            {queue.length > 0 && (
+              <button
+                type="button"
+                onClick={clearQueue}
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
+                清空
+              </button>
+            )}
+          </div>
 
-        {/* 歌曲列表 */}
-        <div className="flex-1 overflow-y-auto px-2">
+          {/* 歌曲列表 */}
+          <div className="min-h-0 flex-1 overflow-y-auto px-2">
           {queue.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
               <p className="text-sm">播放列表为空</p>
@@ -203,6 +204,7 @@ export function PlayListDrawer({ isOpen, onClose }: PlayListDrawerProps) {
               })}
             </div>
           )}
+        </div>
         </div>
       </LiquidGlass>
     </div>
