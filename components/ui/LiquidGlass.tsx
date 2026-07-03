@@ -8,6 +8,36 @@ interface LiquidGlassProps {
   borderRadius?: number;
 }
 
+/**
+ * 玻璃胶囊：在 LiquidGlass 基础上固定 borderRadius=999 形成胶囊形，
+ * 并提供内容层（flex items-center 垂直居中）。padding / gap 由 contentClassName 自定义，避免与默认值冲突。
+ * stretch=true 时沿交叉轴撑满父级高度，内容层 h-full 跟随。
+ */
+export function GlassPill({
+  children,
+  className = "",
+  contentClassName = "",
+  stretch = false,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  contentClassName?: string;
+  stretch?: boolean;
+}) {
+  return (
+    <LiquidGlass
+      borderRadius={999}
+      className={`${stretch ? "self-stretch" : ""} ${className}`}
+    >
+      <div
+        className={`flex items-center ${stretch ? "h-full" : ""} ${contentClassName}`}
+      >
+        {children}
+      </div>
+    </LiquidGlass>
+  );
+}
+
 export function LiquidGlass({
   children,
   className = "",

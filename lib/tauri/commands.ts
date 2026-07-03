@@ -78,18 +78,20 @@ export interface SearchSong {
 }
 
 /**
- * 搜索歌曲（聚合 QQ 音乐和网易云音乐）
+ * 搜索歌曲（按指定音源 provider 仅请求该平台）
  * @param keyword - 搜索关键词
  * @param page - 页码，默认 1
  * @param pageSize - 每页数量，默认 20
+ * @param provider - 音源："qq" | "netease"
  * @returns 搜索结果列表
  */
 export function searchSongs(
   keyword: string,
-  page?: number,
-  pageSize?: number,
+  page: number | undefined,
+  pageSize: number | undefined,
+  provider: MusicProvider,
 ): Promise<SearchSong[]> {
-  return invoke("search_songs", { keyword, page, pageSize });
+  return invoke("search_songs", { keyword, page, pageSize, provider });
 }
 
 /**

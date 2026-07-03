@@ -1,0 +1,123 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Home,
+  Search,
+  ListMusic,
+  User,
+  Settings,
+} from "lucide-react";
+import { useUserStore } from "@/stores/user";
+import { type MusicProvider } from "@/lib/tauri/commands";
+import { GlassPill } from "@/components/ui";
+import { ProviderToggle } from "@/components/layout/ProviderToggle";
+
+/** 导航项配置：路径、标签、图标。与 (main) 路由分组下的页面一一对应。 */
+const NAV_ITEMS = [
+  { href: "/home", label: "首页", icon: Home },
+  { href: "/search", label: "搜索", icon: Search },
+  { href: "/playlist", label: "歌单", icon: ListMusic },
+] as const;
+
+/** 优先展示的音源顺序：用于在顶栏右侧挑一个已登录用户展示。 */
+const PROVIDER_PRIORITY: MusicProvider[] = ["netease", "qq"];
+
+/** 导航栏固定高度（px）：贴合内容、无额外上下留白；MainLayout 用它给内容区留出顶部 padding，避免初始内容被悬浮导航遮挡。 */
+export const NAV_BAR_HEIGHT = 36;
+
+/**
+ * 全局导航栏：挂在 MainLayout 内、悬浮于内容区上方（absolute 定位）。
+ * 三区结构：左留空、中为页面导航、右为用户信息 + 设置按钮。
+ * 中区为整体胶囊形液态玻璃容器（LiquidGlass），用 absolute left-1/2 居中到整页中心，
+ * 不受右区宽度影响。当前路由项高亮（基于 usePathname）；用户信息取自全局 useUserStore。
+ */
+export function NavBar() {
+  const [isMounted, setIsMounted] = useState(false);
+  const pathname = usePathname();
+  const userInfos = useUserStore((s) => s.userInfos);
+
+  // 挂载标记：服务端和客户端首次渲染统一走 SSR 安全分支（"未登录"），
+  // 挂载后再读取 localStorage 缓存的用户信息，避免 hydration 不匹配。
+  useEffect(() => setIsMounted(true), []);
+
+  // 按优先级挑第一个已登录的用户展示；都没有则 null。
+  const activeUser = isMounted
+    ? PROVIDER_PRIORITY.map((p) => userInfos[p]).find((u) => u?.logged_in)
+    : null;
+
+  return (
+    <nav
+      className="absolute inset-x-0 top-0 z-20 flex items-center px-4"
+      style={{ height: NAV_BAR_HEIGHT }}
+    >
+      {/* 左区：音源切换开关（决定接口取哪个平台数据） */}
+      <ProviderToggle />
+
+      {/* 中区：页面导航。整体胶囊形液态玻璃容器，绝对定位到整页水平中心 */}
+      <div className="absolute left-1/2 -translate-x-1/2">
+        <GlassPill contentClassName="gap-1 px-1 py-1">
+          <ul className="flex items-center gap-1">
+            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+              const active =
+                pathname === href || pathname.startsWith(`${href}/`);
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors ${
+                      active
+                        ? "bg-primary/15 text-primary"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </GlassPill>
+      </div>
+
+      {/* 右区：用户信息 + 设置按钮，整体液态玻璃胶囊，推到最右 */}
+      <div className="ml-auto">
+        <GlassPill contentClassName="gap-1 py-1 pl-1 pr-1.5">
+          <Link
+            href="/profile"
+            className="flex cursor-pointer items-center gap-2 rounded-full py-0.5 pl-1 pr-2 transition-colors hover:bg-muted/60"
+            title={activeUser ? activeUser.nickname : "未登录"}
+          >
+            {activeUser?.avatar ? (
+              <img
+                src={activeUser.avatar}
+                alt={activeUser.nickname}
+                className="h-6 w-6 rounded-full object-cover"
+              />
+            ) : (
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <User className="h-3.5 w-3.5" />
+              </span>
+            )}
+            <span className="max-w-[8rem] truncate text-sm text-foreground">
+              {activeUser ? activeUser.nickname : "未登录"}
+            </span>
+          </Link>
+
+          <span className="h-4 w-px flex-none bg-border" />
+
+          <Link
+            href="/settings"
+            className="flex cursor-pointer items-center rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+            title="设置"
+          >
+            <Settings className="h-4 w-4" />
+          </Link>
+        </GlassPill>
+      </div>
+    </nav>
+  );
+}

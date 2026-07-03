@@ -2,30 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Search, Play, Clock, LogOut, ChevronLeft, ChevronRight } from "lucide-react";
-import { useUserStore } from "@/stores/user";
+import { Search, Play, Clock, ChevronLeft, ChevronRight } from "lucide-react";
 import { usePlayerStore } from "@/stores/player";
-import { type MusicProvider, type SearchSong, searchSongs, getSongUrl } from "@/lib/tauri/commands";
-import { openLoginWindow } from "@/lib/tauri/login-window";
+import { useProviderStore } from "@/stores/provider";
+import { type SearchSong, searchSongs, getSongUrl } from "@/lib/tauri/commands";
 import { getCoverUrl } from "@/config/env";
 import { notify } from "@/stores/notification";
-
-/** 登录配置 */
-const LOGIN_CONFIGS: Record<
-  MusicProvider,
-  { name: string; color: string; icon: string }
-> = {
-  netease: {
-    name: "网易云音乐",
-    color: "#e11d48",
-    icon: "🎵",
-  },
-  qq: {
-    name: "QQ 音乐",
-    color: "#1db954",
-    icon: "🎶",
-  },
-};
 
 /** 格式化时长 */
 function formatDuration(ms: number): string {
@@ -37,11 +19,11 @@ function formatDuration(ms: number): string {
 
 /**
  * 首页 /home（带顶栏，位于 (main) 分组内）。
- * 提供网易云音乐和QQ音乐的登录入口，以及搜索功能。
+ * 提供歌曲搜索与播放。账号登录/退出已迁至 /settings 页面。
  */
 export default function HomePage() {
-  const { userInfos, isLoggingIn, fetchAllUserInfos, logoutProvider } = useUserStore();
   const { play, setQueue } = usePlayerStore();
+  const provider = useProviderStore((s) => s.provider);
 
   const [keyword, setKeyword] = useState("");
   const [searchResults, setSearchResults] = useState<SearchSong[]>([]);
@@ -50,41 +32,18 @@ export default function HomePage() {
   const [hasMore, setHasMore] = useState(false);
   const pageSize = 20;
 
-  // 检查登录状态并获取用户信息（只调用一次后端接口）
-  useEffect(() => {
-    fetchAllUserInfos();
-  }, [fetchAllUserInfos]);
-
-  /** 打开登录窗口 */
-  const handleLogin = async (provider: MusicProvider) => {
-    useUserStore.setState((state) => ({
-      isLoggingIn: { ...state.isLoggingIn, [provider]: true },
-    }));
-
-    try {
-      await openLoginWindow(provider);
-      // 登录成功，清除缓存并重新获取用户信息
-      useUserStore.getState().clearAllUserInfo();
-      await fetchAllUserInfos();
-    } catch (error) {
-      const errorMsg = String(error);
-      if (!errorMsg.includes("超时")) {
-        console.error("登录失败:", error);
-      }
-    } finally {
-      useUserStore.setState((state) => ({
-        isLoggingIn: { ...state.isLoggingIn, [provider]: false },
-      }));
-    }
-  };
-
-  /** 搜索歌曲 */
+  /** 搜索歌曲（按当前选中的音源 provider 请求对应平台） */
   const handleSearch = async (targetPage = 1) => {
     if (!keyword.trim()) return;
 
     setIsSearching(true);
     try {
-      const results = await searchSongs(keyword.trim(), targetPage, pageSize);
+      const results = await searchSongs(
+        keyword.trim(),
+        targetPage,
+        pageSize,
+        provider,
+      );
       setSearchResults(results);
       setPage(targetPage);
       setHasMore(results.length >= pageSize);
@@ -96,6 +55,13 @@ export default function HomePage() {
       setIsSearching(false);
     }
   };
+
+  // 切换音源后，若已有搜索关键词，自动重新搜索第一页
+  useEffect(() => {
+    if (!keyword.trim()) return;
+    handleSearch(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [provider]);
 
   /** 播放歌曲 */
   const handlePlay = async (song: SearchSong) => {
@@ -138,60 +104,16 @@ export default function HomePage() {
   return (
     <div className="p-6">
       <h1 className="text-xl font-semibold text-foreground">Home</h1>
-      <p className="mt-1 text-sm text-muted-foreground">选择音源登录以使用完整功能</p>
+      <p className="mt-1 text-sm text-muted-foreground">搜索并播放歌曲</p>
 
-      {/* 登录按钮区域 */}
-      <div className="mt-6 flex items-center gap-4">
-        {(Object.entries(LOGIN_CONFIGS) as [MusicProvider, typeof LOGIN_CONFIGS.netease][]).map(
-          ([provider, config]) => {
-            const userInfo = userInfos[provider];
-            const isLoggedIn = !!userInfo;
-
-            return (
-              <div key={provider} className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleLogin(provider)}
-                  disabled={isLoggingIn[provider]}
-                  className="flex items-center gap-3 rounded-lg px-6 py-4 text-white shadow-md transition-all hover:scale-105 hover:shadow-lg disabled:opacity-70 disabled:hover:scale-100"
-                  style={{ backgroundColor: config.color }}
-                >
-                  {isLoggedIn && userInfo.avatar ? (
-                    <img
-                      src={userInfo.avatar}
-                      alt={userInfo.nickname}
-                      className="h-10 w-10 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-2xl">{config.icon}</span>
-                  )}
-                  <div className="text-left">
-                    <div className="font-medium">
-                      {isLoggedIn ? userInfo.nickname : config.name}
-                    </div>
-                    <div className="text-xs opacity-80">
-                      {isLoggingIn[provider]
-                        ? "登录中..."
-                        : isLoggedIn
-                          ? userInfo.vip_label
-                          : "点击登录"}
-                    </div>
-                  </div>
-                </button>
-                {isLoggedIn && (
-                  <button
-                    type="button"
-                    onClick={() => logoutProvider(provider)}
-                    className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                    title="退出登录"
-                  >
-                    <LogOut className="h-5 w-5" />
-                  </button>
-                )}
-              </div>
-            );
-          },
-        )}
+      {/* 账号入口 */}
+      <div className="mt-4">
+        <Link
+          href="/settings"
+          className="inline-block text-sm text-primary hover:underline"
+        >
+          账号管理 →
+        </Link>
       </div>
 
       {/* 搜索区域 */}
@@ -324,10 +246,10 @@ export default function HomePage() {
 
       <div className="mt-6">
         <Link
-          href="/theme"
+          href="/settings"
           className="inline-block text-sm text-primary hover:underline"
         >
-          前往主题设置 →
+          前往设置 →
         </Link>
       </div>
     </div>

@@ -27,26 +27,19 @@ pub struct SearchSong {
     pub platform_id: String,
 }
 
-/// 聚合搜索：同时请求两个平台，合并结果
-pub async fn search_songs(keyword: &str, page: i32, page_size: i32) -> Result<Vec<SearchSong>, String> {
-    let (qq_result, netease_result) = tokio::join!(
-        qq::search(keyword, page, page_size),
-        netease::search(keyword, page, page_size)
-    );
-
-    let mut songs = Vec::new();
-
-    match qq_result {
-        Ok(mut qq_songs) => songs.append(&mut qq_songs),
-        Err(e) => eprintln!("[api] QQ 搜索失败: {}", e),
+/// 搜索歌曲：按指定音源 provider 分发到对应平台，只返回该平台的结果。
+/// provider: "qq" | "netease"
+pub async fn search_songs(
+    keyword: &str,
+    page: i32,
+    page_size: i32,
+    provider: &str,
+) -> Result<Vec<SearchSong>, String> {
+    match provider {
+        "qq" => qq::search(keyword, page, page_size).await,
+        "netease" => netease::search(keyword, page, page_size).await,
+        _ => Err(format!("[api] 不支持的音源: {}", provider)),
     }
-
-    match netease_result {
-        Ok(mut netease_songs) => songs.append(&mut netease_songs),
-        Err(e) => eprintln!("[api] 网易云搜索失败: {}", e),
-    }
-
-    Ok(songs)
 }
 
 /// 获取播放链接
