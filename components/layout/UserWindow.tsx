@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import { useUserStore } from "@/stores/user";
 import { type MusicProvider } from "@/lib/tauri/commands";
 import { openLoginWindow } from "@/lib/tauri/login-window";
@@ -41,6 +42,7 @@ export function UserWindow({
 }) {
   const [pos, setPos] = useState({ top: 0, right: 0 });
   const popoverRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
   const userInfos = useUserStore((s) => s.userInfos);
   const isLoggingIn = useUserStore((s) => s.isLoggingIn);
   const fetchAllUserInfos = useUserStore((s) => s.fetchAllUserInfos);
@@ -93,9 +95,14 @@ export function UserWindow({
     }
   };
 
-  /** 整行点击：仅未登录触发登录；已登录不响应（退出在设置页操作）。 */
+  /** 整行点击：未登录触发登录；已登录跳转设置页。 */
   const handleRowClick = (provider: MusicProvider, isLoggedIn: boolean) => {
-    if (!isLoggedIn) handleLogin(provider);
+    if (!isLoggedIn) {
+      handleLogin(provider);
+    } else {
+      onClose();
+      router.push("/settings");
+    }
   };
 
   if (!isOpen || typeof document === "undefined") return null;
@@ -123,7 +130,7 @@ export function UserWindow({
                 <button
                   key={provider}
                   type="button"
-                  disabled={busy || isLoggedIn}
+                  disabled={busy}
                   onClick={() => handleRowClick(provider, isLoggedIn)}
                   className="flex flex-1 cursor-pointer flex-col items-center gap-1.5 rounded-lg p-2 text-center transition-colors hover:bg-muted/60 disabled:cursor-default disabled:opacity-90"
                 >
