@@ -84,7 +84,8 @@ export function UserWindow({
       await fetchAllUserInfos();
     } catch (error) {
       const msg = String(error);
-      if (!msg.includes("超时")) console.error("登录失败:", error);
+      if (!msg.includes("超时") && !msg.includes("取消"))
+        console.error("登录失败:", error);
     } finally {
       useUserStore.setState((s) => ({
         isLoggingIn: { ...s.isLoggingIn, [provider]: false },

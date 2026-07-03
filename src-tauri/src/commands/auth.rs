@@ -32,12 +32,21 @@ pub async fn open_login(provider: String, app: tauri::AppHandle) -> Result<(), S
     }
 
     let webview_url = tauri::WebviewUrl::External(url.parse().unwrap());
-    let _window = tauri::WebviewWindowBuilder::new(&app, &label, webview_url)
+    let window = tauri::WebviewWindowBuilder::new(&app, &label, webview_url)
         .title(title)
         .inner_size(900.0, 700.0)
         .center()
         .build()
         .map_err(|e| format!("[login] 创建窗口失败: {}", e))?;
+
+    // 窗口关闭时通知前端（用户手动关闭未登录）
+    let app_clone_for_close = app.clone();
+    let provider_clone_for_close = provider.clone();
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::Destroyed = event {
+            let _ = app_clone_for_close.emit("login:closed", &provider_clone_for_close);
+        }
+    });
 
     let provider_clone = provider.clone();
     let app_clone = app.clone();

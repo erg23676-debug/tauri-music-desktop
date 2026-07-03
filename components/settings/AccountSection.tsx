@@ -43,7 +43,7 @@ export function AccountSection() {
       await fetchAllUserInfos();
     } catch (error) {
       const errorMsg = String(error);
-      if (!errorMsg.includes("超时")) {
+      if (!errorMsg.includes("超时") && !errorMsg.includes("取消")) {
         console.error("登录失败:", error);
       }
     } finally {

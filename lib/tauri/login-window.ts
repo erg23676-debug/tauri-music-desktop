@@ -13,6 +13,8 @@ export type MusicProvider = "netease" | "qq";
  * 4. Rust 保存 Cookie 并发送 login:completed 事件
  * 5. 前端收到事件后 resolve
  *
+ * 用户手动关闭窗口未登录时，Rust 端发送 login:closed 事件，前端 reject 取消登录。
+ *
  * @param provider - 音源类型
  * @returns Promise<void>
  */
@@ -21,11 +23,22 @@ export function openLoginWindow(provider: MusicProvider): Promise<void> {
     let settled = false;
 
     // 监听登录完成事件
-    const unlisten = await listen<string>("login:completed", (event) => {
+    const unlistenComplete = await listen<string>("login:completed", (event) => {
       if (event.payload === provider && !settled) {
         settled = true;
-        unlisten();
+        unlistenComplete();
+        unlistenClosed();
         resolve();
+      }
+    });
+
+    // 监听窗口关闭事件（用户未登录手动关闭）
+    const unlistenClosed = await listen<string>("login:closed", (event) => {
+      if (event.payload === provider && !settled) {
+        settled = true;
+        unlistenComplete();
+        unlistenClosed();
+        reject(new Error("登录已取消"));
       }
     });
 
@@ -35,7 +48,8 @@ export function openLoginWindow(provider: MusicProvider): Promise<void> {
     } catch (err) {
       if (!settled) {
         settled = true;
-        unlisten();
+        unlistenComplete();
+        unlistenClosed();
         reject(err);
       }
       return;
@@ -45,7 +59,8 @@ export function openLoginWindow(provider: MusicProvider): Promise<void> {
     setTimeout(() => {
       if (!settled) {
         settled = true;
-        unlisten();
+        unlistenComplete();
+        unlistenClosed();
         // 关闭登录窗口
         invoke("close_login_window", { provider }).catch(() => {});
         reject(new Error("登录超时"));
