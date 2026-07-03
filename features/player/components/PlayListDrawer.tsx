@@ -104,7 +104,7 @@ export function PlayListDrawer({ isOpen, onClose }: PlayListDrawerProps) {
           </div>
 
           {/* 歌曲列表 */}
-          <div className="min-h-0 flex-1 overflow-y-auto px-2">
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
           {queue.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
               <p className="text-sm">播放列表为空</p>
