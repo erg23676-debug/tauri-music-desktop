@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getSongUrl,
   rankList,
@@ -27,6 +27,7 @@ export function useRank() {
   const setRanks = useRankStore((s) => s.setRanks);
   const setLoading = useRankStore((s) => s.setLoading);
   const clearRanks = useRankStore((s) => s.clearRanks);
+  const loadFromStorage = useRankStore((s) => s.loadFromStorage);
 
   /** 记录已初始化过的音源，避免 StrictMode 下重复拉取 */
   const initedRef = useRef<Set<string>>(new Set());
@@ -53,6 +54,12 @@ export function useRank() {
     },
     [setRanks, setLoading],
   );
+
+  // 客户端挂载后从 localStorage 恢复缓存（避免 hydration 不一致）
+  useEffect(() => {
+    loadFromStorage("netease");
+    loadFromStorage("qq");
+  }, [loadFromStorage]);
 
   // 音源变化时：有缓存则直接用，无缓存才拉取
   useEffect(() => {

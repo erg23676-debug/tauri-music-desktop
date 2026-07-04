@@ -42,6 +42,8 @@ interface RankState {
   ranks: Record<MusicProvider, RankListResult[]>;
   loading: boolean;
 
+  /** 从 localStorage 读取某音源的缓存并写入 store（客户端挂载后调用） */
+  loadFromStorage: (provider: MusicProvider) => void;
   /** 设置某音源的排行榜数据（同时持久化） */
   setRanks: (provider: MusicProvider, ranks: RankListResult[]) => void;
   setLoading: (loading: boolean) => void;
@@ -50,11 +52,23 @@ interface RankState {
 }
 
 export const useRankStore = create<RankState>((set) => ({
+  // 初始值统一为空，避免 SSR/客户端 hydration 不一致；
+  // localStorage 读取延迟到客户端挂载后由 useRank 的 useEffect 触发。
   ranks: {
-    netease: loadCache("netease"),
-    qq: loadCache("qq"),
+    netease: [],
+    qq: [],
   },
   loading: false,
+
+  /** 从 localStorage 读取某音源的缓存并写入 store（客户端挂载后调用） */
+  loadFromStorage: (provider) => {
+    const cached = loadCache(provider);
+    if (cached.length > 0) {
+      set((state) => ({
+        ranks: { ...state.ranks, [provider]: cached },
+      }));
+    }
+  },
 
   setRanks: (provider, ranks) => {
     saveCache(provider, ranks);
