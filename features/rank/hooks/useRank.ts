@@ -74,13 +74,12 @@ export function useRank() {
     fetchAll(p);
   }, [provider, ranks.length, fetchAll]);
 
-  /** 刷新：清除当前音源缓存 → 重新拉取 */
+  /** 刷新：清除当前音源缓存，由 useEffect 自动重新拉取 */
   const refresh = useCallback(() => {
     const p = provider as MusicProvider;
     clearRanks(p);
     initedRef.current.delete(p);
-    fetchAll(p);
-  }, [provider, clearRanks, fetchAll]);
+  }, [provider, clearRanks]);
 
   /**
    * 播放榜单中的某首歌，把整个榜单歌曲作为播放队列。
