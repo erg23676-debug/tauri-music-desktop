@@ -93,7 +93,7 @@ export function useAnimationLoop() {
     getIsPlaying: () => boolean,
     callbacks: {
       updateStarRiver?: (dt: number) => void;
-      updateStars?: (dt: number) => void;
+      updateStars?: (dt: number, energy?: number, isPlaying?: boolean) => void;
       updateBloomUniforms?: () => void;
       updateCamera?: (camera: THREE.PerspectiveCamera) => void;
       updatePlayer3D?: (dt: number) => void;
@@ -113,7 +113,7 @@ export function useAnimationLoop() {
         callbacks.updateStarRiver?.(dt);
 
         // 更新星空闪烁
-        callbacks.updateStars?.(dt);
+        callbacks.updateStars?.(dt, spectrumDataRef.current.energy, getIsPlaying());
 
         // 更新 bloom 粒子
         callbacks.updateBloomUniforms?.();
