@@ -41,7 +41,7 @@ interface PlayerState {
   /** 是否由手动点击播放触发（用于自动打开沉浸式视图） */
   manualPlayTriggered: boolean;
 
-  play: (track: Track) => void;
+  play: (track: Track, isManual?: boolean) => void;
   pause: () => void;
   toggle: () => void;
   setQueue: (tracks: Track[]) => void;
@@ -84,10 +84,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   isTransitioning: false,
   manualPlayTriggered: false,
 
-  play: (track) => {
+  play: (track, isManual = true) => {
     const { current, history } = get();
     const newHistory = current ? [...history, current] : history;
-    set({ current: track, isPlaying: true, history: newHistory, progress: 0, currentTime: 0, manualPlayTriggered: true });
+    set({ current: track, isPlaying: true, history: newHistory, progress: 0, currentTime: 0, manualPlayTriggered: isManual });
   },
   pause: () => set({ isPlaying: false }),
   toggle: () => set((s) => ({ isPlaying: !s.isPlaying })),
@@ -125,7 +125,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
     const nextTrack = queue[nextIndex];
     if (nextTrack) {
-      get().play(nextTrack);
+      get().play(nextTrack, false);
     } else {
       set({ isPlaying: false, progress: 0, currentTime: 0 });
     }
@@ -155,7 +155,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
     const prevTrack = queue[prevIndex];
     if (prevTrack) {
-      get().play(prevTrack);
+      get().play(prevTrack, false);
     }
   },
   setPlayMode: (playMode) => set({ playMode }),
