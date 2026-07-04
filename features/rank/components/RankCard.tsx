@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Crown, ChevronRight } from "lucide-react";
+import { Play, Crown, ChevronRight } from "lucide-react";
 import { LiquidGlass } from "@/components/ui";
 import { getCoverUrl } from "@/config/env";
 import type { RankListResult, SearchSong } from "@/lib/tauri/commands";
@@ -13,13 +13,14 @@ interface RankCardProps {
 
 /**
  * 单个榜单卡片（首页四宫格之一）。
- * 布局：标题行（左标题 + 右"刚刚更新"），下方左侧叠放专辑封面，右侧3行歌曲。
- * 标题行可点击跳转到详情页查看完整榜单。
+ * 布局：标题行（左标题 + 右"刚刚更新"），下方左侧叠放专辑封面 + 播放按钮，右侧5行歌曲。
+ * 点击封面播放按钮：从第一首开始播放，整榜歌曲加入播放队列。
  */
 export function RankCard({ rank, onPlay }: RankCardProps) {
   const { title, songs } = rank;
   const detailHref = `/home/detail?type=rank&id=${rank.rank_type}`;
-  const top3 = songs.slice(0, 3);
+  const top5 = songs.slice(0, 5);
+  const coverStack = songs.slice(0, 3);
 
   return (
     <LiquidGlass borderRadius={12} className="w-full overflow-hidden">
@@ -36,21 +37,21 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
           </span>
         </Link>
 
-        {/* 内容区：左侧封面叠放 + 右侧歌曲列表 */}
+        {/* 内容区：左侧封面叠放 + 播放按钮 + 右侧歌曲列表 */}
         <div className="flex items-start gap-3">
-          {/* 左侧：3张封面叠放 */}
-          <div className="relative h-[76px] w-[76px] flex-shrink-0">
-            {top3.map((song, idx) => {
-              const offset = idx * 8;
+          {/* 左侧：封面叠放 + 播放按钮 */}
+          <div className="relative h-[80px] w-[80px] flex-shrink-0">
+            {coverStack.map((song, idx) => {
+              const offset = idx * 6;
               return (
                 <div
                   key={song.id}
                   className="absolute left-0 top-0 overflow-hidden rounded-md shadow-md"
                   style={{
-                    width: `${76 - offset * 1.5}px`,
-                    height: `${76 - offset * 1.5}px`,
+                    width: `${80 - offset * 2}px`,
+                    height: `${80 - offset * 2}px`,
                     transform: `translateX(${offset}px) translateY(${offset}px)`,
-                    zIndex: top3.length - idx,
+                    zIndex: coverStack.length - idx,
                   }}
                 >
                   {song.cover ? (
@@ -68,11 +69,21 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
                 </div>
               );
             })}
+
+            {/* 播放按钮：覆盖在封面最上层，点击从第一首开始播放 */}
+            <button
+              type="button"
+              onClick={() => top5.length > 0 && onPlay(top5[0], top5)}
+              className="absolute bottom-0 right-0 z-10 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-110"
+              aria-label={`播放${title}`}
+            >
+              <Play className="h-3.5 w-3.5" fill="currentColor" />
+            </button>
           </div>
 
           {/* 右侧：歌曲列表（序号 + 歌名 - 歌手） */}
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            {top3.map((song, idx) => {
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {top5.map((song, idx) => {
               const n = idx + 1;
               return (
                 <div
@@ -81,7 +92,7 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
                   onClick={() => onPlay(song, songs)}
                 >
                   <span
-                    className={`w-4 flex-shrink-0 text-center text-sm font-bold tabular-nums ${
+                    className={`w-4 flex-shrink-0 text-center text-xs font-bold tabular-nums ${
                       n === 1
                         ? "text-amber-500"
                         : n === 2
@@ -93,13 +104,13 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
                   >
                     {n}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+                  <span className="min-w-0 flex-1 truncate text-xs text-foreground">
                     <span className="font-medium">{song.name}</span>
                     <span className="text-muted-foreground">
                       {song.artist ? ` - ${song.artist}` : ""}
                     </span>
                     {song.vip && (
-                      <Crown className="ml-1 inline-block h-3 w-3 align-middle text-amber-500" />
+                      <Crown className="ml-0.5 inline-block h-3 w-3 align-middle text-amber-500" />
                     )}
                   </span>
                 </div>
