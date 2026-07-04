@@ -1,11 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { Play, Pause, Crown, ChevronRight } from "lucide-react";
+import { Play, Crown, ChevronRight } from "lucide-react";
 import { LiquidGlass } from "@/components/ui";
 import { getCoverUrl } from "@/config/env";
-import { usePlayerStore } from "@/stores/player";
 import type { RankListResult, SearchSong } from "@/lib/tauri/commands";
 
 interface RankCardProps {
@@ -23,20 +21,6 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
   const detailHref = `/home/detail?type=rank&id=${rank.rank_type}`;
   const top5 = songs.slice(0, 5);
   const coverStack = songs.slice(0, 3);
-  const isPlaying = usePlayerStore((s) => s.isPlaying);
-  const current = usePlayerStore((s) => s.current);
-
-  /** 当前卡片是否正在播放（检查当前歌曲是否属于本榜单） */
-  const isThisPlaying =
-    isPlaying && current && songs.some((s) => s.id === current.id);
-
-  const handlePlayClick = () => {
-    if (isThisPlaying) {
-      usePlayerStore.getState().toggle();
-    } else if (top5.length > 0) {
-      onPlay(top5[0], top5);
-    }
-  };
 
   return (
     <LiquidGlass borderRadius={12} className="w-full overflow-hidden">
@@ -89,17 +73,13 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
             {/* 播放按钮：居中覆盖在封面最上层 */}
             <button
               type="button"
-              onClick={handlePlayClick}
+              onClick={() => top5.length > 0 && onPlay(top5[0], top5)}
               className="absolute inset-0 z-10 flex cursor-pointer items-center justify-center"
-              aria-label={isThisPlaying ? `暂停${title}` : `播放${title}`}
+              aria-label={`播放${title}`}
             >
               <LiquidGlass borderRadius={999}>
                 <div className="flex h-10 w-10 items-center justify-center">
-                  {isThisPlaying ? (
-                    <Pause className="h-5 w-5" />
-                  ) : (
-                    <Play className="h-5 w-5 ml-0.5" />
-                  )}
+                  <Play className="h-5 w-5 ml-0.5" />
                 </div>
               </LiquidGlass>
             </button>
