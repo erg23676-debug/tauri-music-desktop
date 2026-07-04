@@ -80,6 +80,59 @@ pub struct RecommendSection {
     pub songs: Vec<SearchSong>,
 }
 
+/// 排行榜类型（四种榜单）
+/// - surge   飙升榜
+/// - new     新歌榜
+/// - origin  原创榜
+/// - hot     热歌榜
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RankType {
+    Surge,
+    New,
+    Origin,
+    Hot,
+}
+
+impl RankType {
+    /// 从前端传入的字符串解析为 RankType
+    pub fn parse(s: &str) -> Result<Self, String> {
+        match s {
+            "surge" => Ok(RankType::Surge),
+            "new" => Ok(RankType::New),
+            "origin" => Ok(RankType::Origin),
+            "hot" => Ok(RankType::Hot),
+            other => Err(format!("[api] 不支持的排行榜类型: {}", other)),
+        }
+    }
+
+    /// 中文标题
+    pub fn title(&self) -> &'static str {
+        match self {
+            RankType::Surge => "飙升榜",
+            RankType::New => "新歌榜",
+            RankType::Origin => "原创榜",
+            RankType::Hot => "热歌榜",
+        }
+    }
+}
+
+/// 排行榜分页结果
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RankListResult {
+    /// 榜单类型标识：surge / new / origin / hot
+    pub rank_type: String,
+    /// 榜单标题（中文，前端可直接显示）
+    pub title: String,
+    /// 当前页码（从 1 开始）
+    pub page: i32,
+    /// 每页数量
+    pub page_size: i32,
+    /// 榜单歌曲总数（分页前）
+    pub total: i32,
+    /// 当前页的歌曲列表
+    pub songs: Vec<SearchSong>,
+}
+
 /// 统一的用户代理
 pub const DEFAULT_USER_AGENT: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -106,8 +159,8 @@ pub async fn search_songs(
     provider: &str,
 ) -> Result<Vec<SearchSong>, String> {
     match provider {
-        "qq" => qq::search(keyword, page, page_size).await,
-        "netease" => netease::search(keyword, page, page_size).await,
+        "qq" => qq::search::search(keyword, page, page_size).await,
+        "netease" => netease::search::search(keyword, page, page_size).await,
         _ => Err(format!("[api] 不支持的音源: {}", provider)),
     }
 }
@@ -118,8 +171,8 @@ pub async fn search_suggestions(
     provider: &str,
 ) -> Result<Vec<SearchSuggestion>, String> {
     match provider {
-        "qq" => qq::search_suggestions(keyword).await,
-        "netease" => netease::search_suggestions(keyword).await,
+        "qq" => qq::search::search_suggestions(keyword).await,
+        "netease" => netease::search::search_suggestions(keyword).await,
         _ => Err(format!("[api] 不支持的音源: {}", provider)),
     }
 }
@@ -130,18 +183,45 @@ pub async fn search_suggestions(
 pub async fn get_song_url(provider: &str, platform_id: &str) -> Result<SongUrlResult, String> {
     let cookie = load_cookie(provider);
     match provider {
-        "qq" => qq::get_song_url(platform_id, &cookie).await,
-        "netease" => netease::get_song_url(platform_id, &cookie).await,
+        "qq" => qq::song::get_song_url(platform_id, &cookie).await,
+        "netease" => netease::song::get_song_url(platform_id, &cookie).await,
         _ => Err(format!("[api] 不支持的音源: {}", provider)),
     }
 }
 
-/// 推荐首页：返回多个板块（每日推荐 / 最新音乐 / 新歌榜 / 热歌榜 等）。
-/// provider: "qq" | "netease"
-pub async fn recommend_home(provider: &str) -> Result<Vec<RecommendSection>, String> {
+
+/// 推荐板块：按 provider + kind 分发到对应平台的对应板块。
+/// 不分页、不截断——返回该板块的全部歌曲。
+/// kind: "daily_songs" / "new_songs" / "hot_songs"
+pub async fn recommend_section(
+    provider: &str,
+    kind: &str,
+) -> Result<RecommendSection, String> {
+    match (provider, kind) {
+        ("netease", "daily_songs") => netease::recommend::daily_songs().await,
+        ("netease", "new_songs") => netease::recommend::new_songs().await,
+        ("netease", "hot_songs") => netease::recommend::hot_songs().await,
+        ("qq", "new_songs") => qq::recommend::new_songs().await,
+        ("qq", "hot_songs") => qq::recommend::hot_songs().await,
+        _ => Err(format!("[api] 不支持的推荐板块: {}/{}", provider, kind)),
+    }
+}
+
+/// 排行榜：按 provider + rank_type 拉取单个榜单，支持分页切片。
+/// 后端先拉取榜单全量（有序列表），再按 page / page_size 切片返回。
+/// rank_type: "surge"(飙升榜) / "new"(新歌榜) / "origin"(原创榜) / "hot"(热歌榜)
+pub async fn rank_list(
+    provider: &str,
+    rank_type: RankType,
+    page: i32,
+    page_size: i32,
+) -> Result<RankListResult, String> {
+    // 规范化分页参数：page >= 1, page_size >= 1
+    let page = if page < 1 { 1 } else { page };
+    let page_size = if page_size < 1 { 1 } else { page_size };
     match provider {
-        "qq" => qq::recommend_home().await,
-        "netease" => netease::recommend_home().await,
+        "qq" => qq::rank::rank_list(rank_type, page, page_size).await,
+        "netease" => netease::rank::rank_list(rank_type, page, page_size).await,
         _ => Err(format!("[api] 不支持的音源: {}", provider)),
     }
 }

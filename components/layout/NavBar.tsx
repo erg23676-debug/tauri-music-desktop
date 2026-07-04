@@ -88,16 +88,21 @@ export function NavBar() {
       <ProviderToggle />
 
       {/* 中区：导航胶囊 / 搜索输入框（绝对定位重叠在同一中心，互不影响布局）。
-          返回按钮（二级页面）也放在此居中容器内，与导航胶囊组成 flex 行，紧贴左侧。 */}
+          左右各放一个等宽的占位按钮：左侧为返回按钮（详情页可见，搜索时隐藏），
+          右侧为始终 invisible 的等宽占位。两侧宽度恒等且对称，导航胶囊在任何状态下都以整页中心严格居中。 */}
       <div className="absolute left-1/2 top-0 flex h-full -translate-x-1/2 items-center gap-2">
-        {/* 返回按钮：仅在二级页面显示 */}
-        {!searchMode && pathname.includes("/detail") && (
+        {/* 左侧返回按钮：详情页渲染；搜索框展开时仅 invisible 占位，保留宽度维持对称 */}
+        {pathname.includes("/detail") && (
           <LiquidGlass borderRadius={999} className="h-8 w-8">
             <button
               type="button"
               onClick={() => router.back()}
-              className="flex h-full w-full cursor-pointer items-center justify-center text-foreground transition-colors hover:text-primary"
+              className={`flex h-full w-full cursor-pointer items-center justify-center transition-colors hover:text-primary ${
+                !searchMode ? "text-foreground" : "pointer-events-none invisible"
+              }`}
               aria-label="返回"
+              aria-hidden={!searchMode ? undefined : true}
+              tabIndex={!searchMode ? undefined : -1}
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -162,8 +167,18 @@ export function NavBar() {
                   </Link>
                 </li>
               </ul>
-            </GlassPill>
-          </div>
+           </GlassPill>
+         </div>
+       )}
+
+        {/* 右侧镜像占位：与左侧返回按钮完全相同的 LiquidGlass 结构，但内部永远 invisible，
+            确保左右两侧渲染宽度逐像素一致，导航胶囊严格居中 */}
+        {pathname.includes("/detail") && (
+          <LiquidGlass borderRadius={999} className="h-8 w-8">
+            <div className="invisible flex h-full w-full items-center justify-center" aria-hidden="true">
+              <ArrowLeft className="h-4 w-4" />
+            </div>
+          </LiquidGlass>
         )}
 
         {/* 搜索输入框：绝对定位在同一中心，独立 LiquidGlass 胶囊 */}

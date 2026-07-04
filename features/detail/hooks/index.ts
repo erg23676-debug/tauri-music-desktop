@@ -1,0 +1,1 @@
+export { useSectionDetail } from "./useSectionDetail";

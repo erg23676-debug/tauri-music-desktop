@@ -205,8 +205,96 @@ export interface RecommendSection {
 /**
  * 推荐首页：返回多个板块（每日推荐 / 最新音乐 / 新歌榜 / 热歌榜 等）。
  * @param provider - 音源："qq" | "netease"
- * @returns 推荐板块列表
+ * @returns 单个推荐板块（含歌曲列表）
  */
-export function recommendHome(provider: MusicProvider): Promise<RecommendSection[]> {
-  return invoke<RecommendSection[]>("recommend_home", { provider });
+export function recommendSection(
+  provider: MusicProvider,
+  kind: string,
+): Promise<RecommendSection> {
+  return invoke<RecommendSection>("recommend_section", { provider, kind });
+}
+
+// ========== 排行榜相关命令 ==========
+
+/** 排行榜类型（四种榜单） */
+export type RankType = "surge" | "new" | "origin" | "hot";
+
+/** 排行榜分页结果 */
+export interface RankListResult {
+  /** 榜单类型标识：surge / new / origin / hot */
+  rank_type: RankType;
+  /** 榜单标题（中文，前端可直接显示） */
+  title: string;
+  /** 当前页码（从 1 开始） */
+  page: number;
+  /** 每页数量 */
+  page_size: number;
+  /** 榜单歌曲总数（分页前） */
+  total: number;
+  /** 当前页的歌曲列表 */
+  songs: SearchSong[];
+}
+
+/** 首页每个榜单的预览条数 */
+export const RANK_HOME_PREVIEW_SIZE = 5;
+/** 首页展示的四个榜单类型 */
+export const RANK_HOME_TYPES: RankType[] = ["surge", "new", "origin", "hot"];
+
+/**
+ * 排行榜分页查询（统一的榜单接口）。
+ * 后端先拉取榜单全量（有序列表），再按 page / pageSize 切片返回。
+ *
+ * - 首页场景：并行调用四种 rankType、page=1、pageSize=5 即可拿到四个板块的预览数据。
+ * - 详情场景：传具体的 rankType + page 进行翻页。
+ *
+ * @param provider - 音源："qq" | "netease"
+ * @param rankType - 榜单类型：surge(飙升榜) / new(新歌榜) / origin(原创榜) / hot(热歌榜)
+ * @param page - 页码，默认 1
+ * @param pageSize - 每页数量，默认 20
+ */
+export function rankList(
+  provider: MusicProvider,
+  rankType: RankType,
+  page?: number,
+  pageSize?: number,
+): Promise<RankListResult> {
+  return invoke<RankListResult>("rank_list", {
+    provider,
+        rankType,
+        page,
+        pageSize,
+  });
+}
+
+// ========== 板块详情（统一归一化结构） ==========
+
+/**
+ * 详情页板块类别：
+ * - "rank"   排行榜（走 rankList 分页接口）
+ * - "section" 推荐板块（走 recommend_section 全量接口：daily_songs / new_songs 等）
+ */
+export type SectionCategory = "rank" | "section";
+
+/** 详情页统一的板块数据结构（由 useSectionDetail 归一化产出） */
+export interface SectionDetail {
+  /** 板块类别 */
+  category: SectionCategory;
+  /** 板块/榜单标识：rank 类为 rankType(surge/new/origin/hot)，section 类为 kind(daily_songs/new_songs/...) */
+  id: string;
+  /** 板块标题（中文） */
+  title: string;
+  /** 板块副标题（可选，无则为空串） */
+  subtitle: string;
+  /** 当前页歌曲（rank 类为当前页切片；section 类为全量） */
+  songs: SearchSong[];
+  /** 当前页码（从 1 开始） */
+  page: number;
+  /** 每页数量 */
+  pageSize: number;
+  /** 歌曲总数（分页前） */
+  total: number;
+  /** 是否支持分页（rank 类支持，section 类为一次性全量、不支持翻页） */
+  pageable: boolean;
+  /** 推荐板块首页预览的歌曲数（仅 section 类有值，表示首页已截断展示的数量） */
+  homePreviewSize?: number;
 }

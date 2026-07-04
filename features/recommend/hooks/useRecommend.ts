@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   getSongUrl,
-  recommendHome,
+  recommendSection,
   type MusicProvider,
   type RecommendSection,
   type SearchSong,
@@ -14,40 +14,74 @@ import { usePlayerStore } from "@/stores/player";
 import { searchSongToTrack } from "@/features/search/types";
 import { useRecommendStore } from "../store";
 
+/** 各 provider 支持的板块 kind 列表 */
+const PROVIDER_SECTIONS: Record<string, string[]> = {
+  netease: ["daily_songs", "new_songs", "hot_songs"],
+  qq: ["new_songs", "hot_songs"],
+};
+
+/** 首页每个板块预览展示的歌曲数（截断在前端做，后端返回全部） */
+const HOME_PREVIEW_LIMIT = 12;
+
 /**
  * 推荐页编排 hook。
- * 监听当前音源 provider，自动拉取推荐板块数据。
- * 暴露 refresh()、playSong() 等动作。
+ * 监听当前音源 provider，按板块独立并行拉取（后端返回全部，前端截断预览）。
+ * 每个板块独立加载、独立容错，互不阻塞。
  */
 export function useRecommend() {
   const provider = useProviderStore((s) => s.provider);
   const [sections, setSections] = useState<RecommendSection[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const fetchRecommend = useCallback(
-    async (p: MusicProvider) => {
-      setLoading(true);
-      try {
-        const data = await recommendHome(p);
-        setSections(data);
-        // 同步写入全局 store，供 /home/[id] 详情页读取
-        useRecommendStore.getState().setSections(data);
-      } catch (error) {
-        console.error("推荐加载失败:", error);
-        notify.error(`推荐加载失败: ${error}`);
-        setSections([]);
-        useRecommendStore.getState().setSections([]);
-      } finally {
-        setLoading(false);
+  const fetchAll = useCallback(async (p: MusicProvider) => {
+    const kinds = PROVIDER_SECTIONS[p] ?? [];
+    setLoading(true);
+
+    // 并行拉取所有板块（后端返回全部歌曲），各自独立容错
+    const results = await Promise.allSettled(
+      kinds.map((kind) => recommendSection(p, kind)),
+    );
+
+    const ok: RecommendSection[] = [];
+    for (const r of results) {
+      if (r.status === "fulfilled" && r.value.songs.length > 0) {
+        // 首页预览：前端截断展示数量
+        ok.push({
+          ...r.value,
+          songs: r.value.songs.slice(0, HOME_PREVIEW_LIMIT),
+        });
       }
-    },
-    [],
-  );
+    }
+
+    setSections(ok);
+    useRecommendStore.getState().setSections(ok);
+    setLoading(false);
+  }, []);
 
   // 音源变化时自动重新拉取
   useEffect(() => {
-    fetchRecommend(provider as MusicProvider);
-  }, [provider, fetchRecommend]);
+    fetchAll(provider as MusicProvider);
+  }, [provider, fetchAll]);
+
+  /** 单独拉取某个板块的全部歌曲（用于二级详情页，不限数量） */
+  const fetchSection = useCallback(
+    async (kind: string): Promise<RecommendSection | undefined> => {
+      try {
+        const section = await recommendSection(provider as MusicProvider, kind);
+        // 更新 store 缓存
+        const prev = useRecommendStore.getState().sections;
+        const next = prev.some((s) => s.kind === kind)
+          ? prev.map((s) => (s.kind === kind ? section : s))
+          : [...prev, section];
+        useRecommendStore.getState().setSections(next);
+        return section;
+      } catch (error) {
+        console.error(`板块 ${kind} 加载失败:`, error);
+        return undefined;
+      }
+    },
+    [provider],
+  );
 
   /** 播放推荐板块中的某首歌（带整个板块歌曲作为队列） */
   const playSong = useCallback(
@@ -94,7 +128,8 @@ export function useRecommend() {
     sections,
     loading,
     provider,
-    refresh: () => fetchRecommend(provider as MusicProvider),
+    refresh: () => fetchAll(provider as MusicProvider),
+    fetchSection,
     playSong,
   } as const;
 }

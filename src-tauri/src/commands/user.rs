@@ -18,8 +18,8 @@ pub async fn get_user_info(provider: String) -> Result<UserInfo, String> {
     }
 
     match provider.as_str() {
-        "netease" => api::netease::get_user_info(&cookie).await,
-        "qq" => api::qq::get_user_info(&cookie).await,
+        "netease" => api::netease::user::get_user_info(&cookie).await,
+        "qq" => api::qq::user::get_user_info(&cookie).await,
         _ => Err("[api] 未知的音源类型".to_string()),
     }
 }
@@ -44,8 +44,8 @@ pub async fn get_all_user_infos() -> Result<HashMap<String, UserInfo>, String> {
         }
 
         let info = match provider {
-            "netease" => api::netease::get_user_info(&cookie).await,
-            "qq" => api::qq::get_user_info(&cookie).await,
+            "netease" => api::netease::user::get_user_info(&cookie).await,
+            "qq" => api::qq::user::get_user_info(&cookie).await,
             _ => continue,
         };
 

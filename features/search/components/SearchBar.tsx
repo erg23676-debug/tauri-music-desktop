@@ -153,7 +153,7 @@ export function SearchBar({
 
       <button
         type="button"
-        onClick={onSubmit}
+        onClick={() => onSubmit()}
         disabled={loading || !keyword.trim()}
         className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
       >
