@@ -171,14 +171,10 @@ export function NavBar() {
          </div>
        )}
 
-        {/* 右侧镜像占位：与左侧返回按钮完全相同的 LiquidGlass 结构，但内部永远 invisible，
+        {/* 右侧镜像占位：与左侧返回按钮等宽，但不渲染 LiquidGlass 背景，
             确保左右两侧渲染宽度逐像素一致，导航胶囊严格居中 */}
         {pathname.includes("/detail") && (
-          <LiquidGlass borderRadius={999} className="h-8 w-8">
-            <div className="invisible flex h-full w-full items-center justify-center" aria-hidden="true">
-              <ArrowLeft className="h-4 w-4" />
-            </div>
-          </LiquidGlass>
+          <div className="h-8 w-8" aria-hidden="true" />
         )}
 
         {/* 搜索输入框：绝对定位在同一中心，独立 LiquidGlass 胶囊 */}
