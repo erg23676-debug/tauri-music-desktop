@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Play, Crown, ChevronRight } from "lucide-react";
 import { LiquidGlass } from "@/components/ui";
 import { getCoverUrl } from "@/config/env";
@@ -17,6 +18,7 @@ interface RankCardProps {
  * 点击封面播放按钮：从第一首开始播放，整榜歌曲加入播放队列。
  */
 export function RankCard({ rank, onPlay }: RankCardProps) {
+  const router = useRouter();
   const { title, songs } = rank;
   const detailHref = `/home/detail?type=rank&id=${rank.rank_type}`;
   const top3 = songs.slice(0, 3);
@@ -24,7 +26,10 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
 
   return (
     <LiquidGlass borderRadius={12} className="h-full w-full overflow-hidden">
-      <section className="flex h-full flex-col overflow-hidden p-3">
+      <section
+        className="flex h-full cursor-pointer flex-col overflow-hidden p-3"
+        onClick={() => router.push(detailHref)}
+      >
         {/* 标题行：左标题 + 右"刚刚更新" */}
         <Link
           href={detailHref}
@@ -72,7 +77,10 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
             {/* 播放按钮：居中覆盖在封面最上层，hover 封面时显示 */}
             <button
               type="button"
-              onClick={() => top3.length > 0 && onPlay(top3[0], top3)}
+              onClick={(e) => {
+                e.stopPropagation();
+                top3.length > 0 && onPlay(top3[0], top3);
+              }}
               className="absolute inset-0 z-10 flex cursor-pointer items-center justify-center opacity-0 transition-opacity group-hover/cover:opacity-100"
               aria-label={`播放${title}`}
             >
