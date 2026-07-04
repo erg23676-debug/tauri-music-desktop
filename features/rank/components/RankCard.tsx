@@ -19,8 +19,8 @@ interface RankCardProps {
 export function RankCard({ rank, onPlay }: RankCardProps) {
   const { title, songs } = rank;
   const detailHref = `/home/detail?type=rank&id=${rank.rank_type}`;
-  const top5 = songs.slice(0, 5);
-  const coverStack = songs.slice(0, 3);
+  const top3 = songs.slice(0, 3);
+  const coverStack = top3;
 
   return (
     <LiquidGlass borderRadius={12} className="w-full overflow-hidden">
@@ -73,7 +73,7 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
             {/* 播放按钮：居中覆盖在封面最上层，hover 封面时显示 */}
             <button
               type="button"
-              onClick={() => top5.length > 0 && onPlay(top5[0], top5)}
+              onClick={() => top3.length > 0 && onPlay(top3[0], top3)}
               className="absolute inset-0 z-10 flex cursor-pointer items-center justify-center opacity-0 transition-opacity group-hover/cover:opacity-100"
               aria-label={`播放${title}`}
             >
@@ -87,7 +87,7 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
 
           {/* 右侧：歌曲列表（序号 + 歌名 - 歌手） */}
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            {top5.map((song, idx) => {
+            {top3.map((song, idx) => {
               const n = idx + 1;
               return (
                 <div
