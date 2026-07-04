@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
+  ArrowLeft,
   Sparkles,
   Search,
   ListMusic,
@@ -13,6 +14,7 @@ import {
 import { useUserStore } from "@/stores/user";
 import { type MusicProvider } from "@/lib/tauri/commands";
 import { GlassPill } from "@/components/ui";
+import { LiquidGlass } from "@/components/ui";
 import { ProviderToggle } from "@/components/layout/ProviderToggle";
 import { SearchExpand } from "@/components/layout/SearchExpand";
 import { UserWindow } from "@/components/layout/UserWindow";
@@ -85,19 +87,33 @@ export function NavBar() {
       {/* 左区：音源切换开关（决定接口取哪个平台数据） */}
       <ProviderToggle />
 
-      {/* 中区：导航胶囊 / 搜索输入框（绝对定位重叠在同一中心，互不影响布局） */}
-      <div className="absolute left-1/2 top-0 h-full -translate-x-1/2">
+      {/* 中区：导航胶囊 / 搜索输入框（绝对定位重叠在同一中心，互不影响布局）。
+          返回按钮（二级页面）也放在此居中容器内，与导航胶囊组成 flex 行，紧贴左侧。 */}
+      <div className="absolute left-1/2 top-0 flex h-full -translate-x-1/2 items-center gap-2">
+        {/* 返回按钮：仅在二级页面显示 */}
+        {!searchMode && pathname.includes("/detail") && (
+          <LiquidGlass borderRadius={999} className="h-8 w-8">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="flex h-full w-full cursor-pointer items-center justify-center text-foreground transition-colors hover:text-primary"
+              aria-label="返回"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+          </LiquidGlass>
+        )}
         {/* 导航胶囊 */}
         {(!searchMode || searchClosing) && (
-          <div
-            className={`absolute left-1/2 top-0 flex h-full -translate-x-1/2 items-stretch transition-all duration-300 ease-out ${
-              searchClosing
-                ? "opacity-100 scale-100"
-                : searchMode
-                  ? "opacity-0 scale-90 pointer-events-none"
-                  : "opacity-100 scale-100"
-            }`}
-          >
+         <div
+            className={`flex h-full items-stretch transition-all duration-300 ease-out ${
+             searchClosing
+               ? "opacity-100 scale-100"
+               : searchMode
+                 ? "opacity-0 scale-90 pointer-events-none"
+                 : "opacity-100 scale-100"
+           }`}
+         >
             <GlassPill contentClassName="gap-1 px-1 py-1">
               <ul className="flex h-full items-center gap-1 whitespace-nowrap">
               {/* 首页 */}
