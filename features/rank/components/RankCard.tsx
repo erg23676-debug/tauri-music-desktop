@@ -40,7 +40,7 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
         {/* 内容区：左侧封面叠放 + 播放按钮 + 右侧歌曲列表 */}
         <div className="flex items-start gap-3">
           {/* 左侧：封面叠放 + 播放按钮 */}
-          <div className="relative h-[80px] w-[80px] flex-shrink-0">
+          <div className="group/cover relative h-[80px] w-[80px] flex-shrink-0">
             {coverStack.map((song, idx) => {
               const offset = idx * 6;
               return (
@@ -70,16 +70,16 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
               );
             })}
 
-            {/* 播放按钮：居中覆盖在封面最上层 */}
+            {/* 播放按钮：居中覆盖在封面最上层，hover 封面时显示 */}
             <button
               type="button"
               onClick={() => top5.length > 0 && onPlay(top5[0], top5)}
-              className="absolute inset-0 z-10 flex cursor-pointer items-center justify-center"
+              className="absolute inset-0 z-10 flex cursor-pointer items-center justify-center opacity-0 transition-opacity group-hover/cover:opacity-100"
               aria-label={`播放${title}`}
             >
               <LiquidGlass borderRadius={999}>
-                <div className="flex h-10 w-10 items-center justify-center">
-                  <Play className="h-5 w-5 ml-0.5" />
+                <div className="flex h-8 w-8 items-center justify-center">
+                  <Play className="h-4 w-4 ml-0.5 text-white" fill="currentColor" />
                 </div>
               </LiquidGlass>
             </button>
