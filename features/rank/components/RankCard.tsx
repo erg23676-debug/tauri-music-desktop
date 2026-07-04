@@ -34,7 +34,7 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
         {/* 标题行 */}
         <Link
           href={detailHref}
-          className="group flex cursor-pointer items-center justify-between border-b border-border/30 px-4 py-3 transition-colors hover:bg-muted/40"
+          className="group flex cursor-pointer items-center justify-between border-b border-border/30 px-4 py-3 transition-colors"
         >
           <h3 className="text-base font-semibold text-foreground">{title}</h3>
           {songs.length > 0 && (
@@ -82,7 +82,7 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
                     e.stopPropagation();
                     onPlay(song, songs);
                   }}
-                  className="flex-shrink-0 rounded-full p-1.5 text-foreground opacity-0 transition-all hover:bg-primary hover:text-primary-foreground group-hover:opacity-100"
+                  className="flex-shrink-0 rounded-full p-1.5 text-foreground opacity-0 transition-all hover:text-primary group-hover:opacity-100"
                   aria-label="播放"
                 >
                   <Play className="h-3.5 w-3.5" fill="currentColor" />
