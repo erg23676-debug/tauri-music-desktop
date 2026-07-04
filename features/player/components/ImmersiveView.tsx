@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useRef, useCallback, useState } from "react";
 import gsap from "gsap";
 import { usePlayerStore } from "@/stores/player";
 import { LyricsPanel } from "./LyricsPanel";
@@ -27,6 +27,9 @@ interface ImmersiveViewProps {
 export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: ImmersiveViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const [shouldRender, setShouldRender] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
+  const isAnimatingRef = useRef(false);
 
   const { current, currentTime, isPlaying } = usePlayerStore();
 
@@ -88,6 +91,32 @@ export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: 
     }
   }, [isPlaying, resetSpectrum]);
 
+  // 滑入/滑出动画（使用 CSS transition，GPU 加速）
+  useEffect(() => {
+    if (visible) {
+      // 显示：先渲染 DOM，下一帧触发滑入动画
+      setShouldRender(true);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setIsVisible(true);
+        });
+      });
+    } else if (shouldRender) {
+      // 隐藏：先执行滑出动画，动画结束后移除 DOM
+      setIsVisible(false);
+    }
+  }, [visible, shouldRender]);
+
+  // 滑出动画完成后移除 DOM
+  useEffect(() => {
+    if (!isVisible && shouldRender) {
+      const timer = setTimeout(() => {
+        setShouldRender(false);
+      }, 400); // 与 CSS transition 时长一致
+      return () => clearTimeout(timer);
+    }
+  }, [isVisible, shouldRender]);
+
   // 音频频谱分析 Hook
   const internalAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioRef = externalAudioRef || internalAudioRef;
@@ -115,57 +144,61 @@ export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: 
     handleCameraMouseUp();
   }, [handleCameraMouseUp]);
 
-  // 初始化
+  // 初始化（与滑入动画并行执行）
   useEffect(() => {
-    if (!visible) return;
+    if (!shouldRender) return;
 
-    // 初始化场景
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    // 使用 requestAnimationFrame 确保 canvas 已挂载
+    const timer = requestAnimationFrame(() => {
+      // 初始化场景
+      const canvas = canvasRef.current;
+      if (!canvas) return;
 
-    const scene = initScene(canvas);
-    if (!scene) return;
+      const scene = initScene(canvas);
+      if (!scene) return;
 
-    // 添加事件监听
-    window.addEventListener("resize", handleSceneResize);
-    window.addEventListener("mouseup", handleCameraMouseUp);
+      // 添加事件监听
+      window.addEventListener("resize", handleSceneResize);
+      window.addEventListener("mouseup", handleCameraMouseUp);
 
-    // 创建星空和星星（同步）
-    createStarRiver(scene.scene);
-    createStars(scene.scene);
+      // 创建星空和星星（同步）
+      createStarRiver(scene.scene);
+      createStars(scene.scene);
 
-    // 创建3D播放器
-    createPlayer3D(scene.scene);
+      // 创建3D播放器
+      createPlayer3D(scene.scene);
 
-    // 创建粒子系统（异步），然后开始动画循环
-    createParticles(scene.scene, current?.cover || "").then(() => {
-      // 开始动画循环
-      startAnimation(
-        scene.renderer,
-        scene.scene,
-        scene.camera,
-        uniformsRef.current,
-        () => usePlayerStore.getState().isPlaying,
-        {
-          updateStarRiver,
-          updateStars,
-          updateBloomUniforms,
-          updateCamera: (camera) => updateCamera(camera),
-          updatePlayer3D,
+      // 创建粒子系统（异步），然后开始动画循环
+      createParticles(scene.scene, current?.cover || "").then(() => {
+        // 开始动画循环
+        startAnimation(
+          scene.renderer,
+          scene.scene,
+          scene.camera,
+          uniformsRef.current,
+          () => usePlayerStore.getState().isPlaying,
+          {
+            updateStarRiver,
+            updateStars,
+            updateBloomUniforms,
+            updateCamera: (camera) => updateCamera(camera),
+            updatePlayer3D,
+          }
+        );
+
+        // 进入动画
+        if (uniformsRef.current) {
+          gsap.to(uniformsRef.current.uProgress, {
+            value: 1,
+            duration: 1.5,
+            ease: "power2.out",
+          });
         }
-      );
-
-      // 进入动画
-      if (uniformsRef.current) {
-        gsap.to(uniformsRef.current.uProgress, {
-          value: 1,
-          duration: 1.5,
-          ease: "power2.out",
-        });
-      }
+      });
     });
 
     return () => {
+      cancelAnimationFrame(timer);
       // 移除事件监听
       window.removeEventListener("resize", handleSceneResize);
       window.removeEventListener("mouseup", handleCameraMouseUp);
@@ -175,13 +208,15 @@ export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: 
 
       // 清理资源
       disposeCameraControls();
-      disposeParticles(scene.scene);
-      disposeStarRiver(scene.scene);
-      disposeStars(scene.scene);
+      if (sceneRef.current) {
+        disposeParticles(sceneRef.current);
+        disposeStarRiver(sceneRef.current);
+        disposeStars(sceneRef.current);
+      }
       disposeScene();
     };
   }, [
-    visible,
+    shouldRender,
     current?.cover,
     initScene,
     handleSceneResize,
@@ -203,12 +238,15 @@ export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: 
     disposeStarRiver,
     disposeStars,
     disposeCameraControls,
+    sceneRef,
   ]);
 
-  // 处理 ESC 键关闭
+  // 处理 ESC 键关闭（触发滑出动画）
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && visible) {
+        // 触发滑出动画，通过设置 visible 为 false
+        // 这里直接调用 onClose，由父组件控制 visible 状态
         onClose();
       }
     };
@@ -217,12 +255,17 @@ export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: 
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [visible, onClose]);
 
-  if (!visible) return null;
+  if (!shouldRender) return null;
 
   return (
     <div
       ref={containerRef}
       className="fixed inset-0 z-[100] bg-black"
+      style={{
+        transform: isVisible ? "translateY(0)" : "translateY(100%)",
+        transition: "transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
+        willChange: "transform",
+      }}
     >
       {/* Three.js 画布 */}
       <ImmersiveCanvas

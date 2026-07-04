@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { usePlayerStore, type PlayMode } from "@/stores/player";
 import { Heart, Music, ListMusic, Shuffle, Repeat, Repeat1 } from "lucide-react";
 import { CoverArt } from "./CoverArt";
@@ -31,8 +31,18 @@ export function PlayerContainer({ audioRef }: PlayerContainerProps) {
     setPlayMode,
     showLyrics,
     setShowLyrics,
+    manualPlayTriggered,
+    resetManualPlayTriggered,
   } = usePlayerStore();
   const [isPlayListOpen, setIsPlayListOpen] = useState(false);
+
+  // 监听手动播放事件，自动打开沉浸式视图
+  useEffect(() => {
+    if (manualPlayTriggered && current && !showLyrics) {
+      setShowLyrics(true);
+      resetManualPlayTriggered();
+    }
+  }, [manualPlayTriggered, current, showLyrics, setShowLyrics, resetManualPlayTriggered]);
 
   // 切换播放模式
   const togglePlayMode = () => {

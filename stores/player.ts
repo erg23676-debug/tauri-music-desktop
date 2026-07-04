@@ -38,6 +38,8 @@ interface PlayerState {
   showLyrics: boolean;
   /** 是否正在过渡动画 */
   isTransitioning: boolean;
+  /** 是否由手动点击播放触发（用于自动打开沉浸式视图） */
+  manualPlayTriggered: boolean;
 
   play: (track: Track) => void;
   pause: () => void;
@@ -61,6 +63,7 @@ interface PlayerState {
   setNeedReplay: (needReplay: boolean) => void;
   setShowLyrics: (showLyrics: boolean) => void;
   setIsTransitioning: (isTransitioning: boolean) => void;
+  resetManualPlayTriggered: () => void;
 }
 
 export const usePlayerStore = create<PlayerState>((set, get) => ({
@@ -79,11 +82,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   needReplay: false,
   showLyrics: false,
   isTransitioning: false,
+  manualPlayTriggered: false,
 
   play: (track) => {
     const { current, history } = get();
     const newHistory = current ? [...history, current] : history;
-    set({ current: track, isPlaying: true, history: newHistory, progress: 0, currentTime: 0 });
+    set({ current: track, isPlaying: true, history: newHistory, progress: 0, currentTime: 0, manualPlayTriggered: true });
   },
   pause: () => set({ isPlaying: false }),
   toggle: () => set((s) => ({ isPlaying: !s.isPlaying })),
@@ -179,4 +183,5 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   setIsSeeking: (isSeeking) => set({ isSeeking }),
   setShowLyrics: (showLyrics) => set({ showLyrics }),
   setIsTransitioning: (isTransitioning) => set({ isTransitioning }),
+  resetManualPlayTriggered: () => set({ manualPlayTriggered: false }),
 }));
