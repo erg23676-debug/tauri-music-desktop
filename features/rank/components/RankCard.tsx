@@ -86,17 +86,17 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
           </div>
 
           {/* 右侧：歌曲列表（序号 + 歌名 - 歌手） */}
-          <div className="flex min-w-0 flex-1 flex-col justify-between">
+          <div className="flex min-w-0 flex-1 flex-col justify-between py-1">
             {top3.map((song, idx) => {
               const n = idx + 1;
               return (
                 <div
                   key={`${song.id}-${idx}`}
-                  className="group flex cursor-pointer items-center gap-2"
+                  className="group flex min-h-0 flex-1 cursor-pointer items-center gap-2"
                   onClick={() => onPlay(song, songs)}
                 >
                   <span
-                    className={`w-4 flex-shrink-0 text-center text-xs font-bold tabular-nums ${
+                    className={`w-5 flex-shrink-0 text-center text-sm font-bold tabular-nums ${
                       n === 1
                         ? "text-amber-500"
                         : n === 2
@@ -108,7 +108,7 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
                   >
                     {n}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-xs text-foreground">
+                  <span className="min-w-0 flex-1 truncate text-sm text-foreground">
                     <span className="font-medium">{song.name}</span>
                     <span className="text-muted-foreground">
                       {song.artist ? ` - ${song.artist}` : ""}
