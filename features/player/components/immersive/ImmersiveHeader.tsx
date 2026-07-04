@@ -1,12 +1,15 @@
+import { ChevronDown } from "lucide-react";
+
 interface ImmersiveHeaderProps {
   current: {
     cover?: string;
     title?: string;
     artist?: string;
   } | null;
+  onClose: () => void;
 }
 
-export function ImmersiveHeader({ current }: ImmersiveHeaderProps) {
+export function ImmersiveHeader({ current, onClose }: ImmersiveHeaderProps) {
   return (
     <>
       {/* 顶部拖拽区域（Tauri 窗口拖拽） */}
@@ -18,6 +21,15 @@ export function ImmersiveHeader({ current }: ImmersiveHeaderProps) {
           data-tauri-drag-region
           className="flex-1"
         />
+        {/* 关闭按钮 */}
+        <button
+          type="button"
+          onClick={onClose}
+          className="flex items-center justify-center w-10 h-full cursor-pointer text-white/60 transition-colors hover:text-white"
+          aria-label="关闭沉浸式视图"
+        >
+          <ChevronDown className="h-5 w-5" />
+        </button>
       </div>
 
       {/* 歌曲信息 */}

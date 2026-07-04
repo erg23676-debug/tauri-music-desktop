@@ -233,8 +233,8 @@ export function ImmersiveView({ visible, onClose, audioRef: externalAudioRef }: 
         onMouseLeave={handleMouseUp}
       />
 
-      {/* 顶部拖拽区域 + 歌曲信息 */}
-      <ImmersiveHeader current={current} />
+      {/* 顶部拖拽区域 + 歌曲信息 + 关闭按钮 */}
+      <ImmersiveHeader current={current} onClose={onClose} />
 
       {/* 歌词面板 */}
       <LyricsPanel visible={visible} />
