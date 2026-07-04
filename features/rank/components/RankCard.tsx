@@ -29,7 +29,7 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
   };
 
   return (
-    <LiquidGlass borderRadius={12} className="w-full">
+    <LiquidGlass borderRadius={12} className="w-full overflow-hidden">
       <section className="overflow-hidden">
         {/* 标题行 */}
         <Link
