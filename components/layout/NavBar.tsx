@@ -49,10 +49,12 @@ export function NavBar() {
     ? PROVIDER_PRIORITY.map((p) => userInfos[p]).find((u) => u?.logged_in)
     : null;
 
-  /** 提交搜索：跳转到 /search 并携带关键词 */
-  const handleSearch = () => {
-    if (!keyword.trim()) return;
-    router.push(`/search?q=${encodeURIComponent(keyword.trim())}`);
+  /** 提交搜索：跳转到 /search 并携带关键词。
+   *  接受可选 kw 参数：点联想词时直接用传入的值，绕过闭包旧值。 */
+  const handleSearch = (kw?: string) => {
+    const q = (kw ?? keyword).trim();
+    if (!q) return;
+    router.push(`/search?q=${encodeURIComponent(q)}`);
   };
 
   /** 关闭搜索框：收缩动画结束后调用，重置状态 */

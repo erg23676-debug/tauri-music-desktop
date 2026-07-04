@@ -8,7 +8,11 @@ import { providerLabel } from "../types";
 interface SearchBarProps {
   keyword: string;
   onKeywordChange: (kw: string) => void;
-  onSubmit: () => void;
+  /**
+   * 提交搜索。传入 kw 时直接使用该值（绕过闭包旧值）；
+   * 不传时用当前输入框的 keyword。
+   */
+  onSubmit: (kw?: string) => void;
   loading?: boolean;
   autoFocus?: boolean;
   placeholder?: string;
@@ -54,7 +58,7 @@ export function SearchBar({
     onKeywordChange(kw);
     setShowSuggestions(false);
     setHighlightIndex(-1);
-    onSubmit();
+    onSubmit(kw);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

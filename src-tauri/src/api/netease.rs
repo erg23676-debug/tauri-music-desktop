@@ -155,9 +155,13 @@ pub async fn search(keyword: &str, page: i32, page_size: i32) -> Result<Vec<Sear
 
 /// 网易云搜索联想（搜索建议）
 pub async fn search_suggestions(keyword: &str) -> Result<Vec<SearchSuggestion>, String> {
-    let url = "https://music.163.com/api/search/suggest/web";
+    // 改用 cloudsearch 接口（与正式搜索一致），limit 可控、条目充足，
+    // 体验接近网易云官方客户端的联想面板。
+    let url = "https://music.163.com/api/cloudsearch/pc";
     let cookie = load_cookie(MODULE);
-    let params = format!("s={}", keyword);
+    // 取前 10 条歌曲作为联想词
+    const SUGGEST_LIMIT: i32 = 10;
+    let params = format!("s={}&type=1&limit={}&offset=0", keyword, SUGGEST_LIMIT);
 
     logger::api_request(MODULE, "POST", url, &[]);
 
@@ -196,66 +200,54 @@ pub async fn search_suggestions(keyword: &str) -> Result<Vec<SearchSuggestion>, 
 
     let mut suggestions = Vec::new();
 
-    // allsongs / songs / artists / albums / playlists 多种结构兜底
-    if let Some(arr) = result.get("allMatch").and_then(|v| v.as_array()) {
+    // cloudsearch 返回 result.songs，每条含 name / id / ar(artists)
+    if let Some(arr) = result.get("songs").and_then(|v| v.as_array()) {
         for item in arr {
-            let kw = item
-                .get("keyword")
+            let name = item
+                .get("name")
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
-            let kind = item
-                .get("type")
-                .and_then(|v| v.as_i64())
-                .map(|n| match n {
-                    1 => "song",
-                    100 => "singer",
-                    10 => "album",
-                    1000 => "playlist",
-                    _ => "default",
+
+            // 歌手名（cloudsearch 用 ar 数组，旧接口用 artists）
+            let artist = item
+                .get("ar")
+                .or(item.get("artists"))
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|s| s.get("name").and_then(|v| v.as_str()))
+                        .collect::<Vec<_>>()
+                        .join(" / ")
                 })
-                .unwrap_or("default")
-                .to_string();
+                .unwrap_or_default();
+
+            // 联想词：歌名 - 歌手（更贴近官方客户端展示）
+            let kw = if artist.is_empty() {
+                name
+            } else {
+                format!("{} - {}", name, artist)
+            };
+
+            let id = item
+                .get("id")
+                .and_then(|v| v.as_i64())
+                .map(|n| n.to_string())
+                .unwrap_or_default();
+
             if !kw.is_empty() {
                 suggestions.push(SearchSuggestion {
                     keyword: kw,
-                    kind,
-                    platform_id: String::new(),
+                    kind: "song".to_string(),
+                    platform_id: id,
                     provider: "netease".to_string(),
                 });
             }
         }
     }
 
-    // 兼容旧结构 result.songs
-    if suggestions.is_empty() {
-        if let Some(arr) = result.get("songs").and_then(|v| v.as_array()) {
-            for item in arr {
-                let name = item
-                    .get("name")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .to_string();
-                let id = item
-                    .get("id")
-                    .and_then(|v| v.as_i64())
-                    .map(|n| n.to_string())
-                    .unwrap_or_default();
-                if !name.is_empty() {
-                    suggestions.push(SearchSuggestion {
-                        keyword: name,
-                        kind: "song".to_string(),
-                        platform_id: id,
-                        provider: "netease".to_string(),
-                    });
-                }
-            }
-        }
-    }
-
     Ok(suggestions)
 }
-
 /// 网易云播放链接（按质量候选逐档探测，返回结构化结果）
 pub async fn get_song_url(
     song_id: &str,

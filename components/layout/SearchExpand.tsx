@@ -9,11 +9,22 @@ import {
   useSearchSuggestions,
   providerLabel,
 } from "@/features/search";
+import type { MusicProvider } from "@/lib/tauri/commands";
+
+/** 平台主题色徽章样式（联想词右侧标签） */
+const providerBadgeClass: Record<MusicProvider, string> = {
+  qq: "bg-[#31C27C]/15 text-[#31C27C]",
+  netease: "bg-[#C20C0C]/15 text-[#C20C0C]",
+};
 
 interface SearchExpandProps {
   keyword: string;
   setKeyword: (v: string) => void;
-  onSearch: () => void;
+  /**
+   * 提交搜索。传入 kw 时直接使用该值（绕过闭包旧值）；
+   * 不传时用当前输入框的 keyword。
+   */
+  onSearch: (kw?: string) => void;
   onClose: () => void;
   /** 开始关闭：通知父组件淡入导航胶囊 */
   onStartClose: () => void;
@@ -80,7 +91,7 @@ export function SearchExpand({
     setKeyword(kw);
     setShowPanel(false);
     setHighlightIndex(-1);
-    onSearch();
+    onSearch(kw);
   };
 
   /** 选中历史项：同时切换到当时的音源 */
@@ -221,6 +232,7 @@ export function SearchExpand({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onMouseEnter={() => setHighlightIndex(i)}
+                    onMouseLeave={() => setHighlightIndex(-1)}
                     onClick={() => pickKeyword(s.keyword)}
                     className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm leading-none transition-colors ${
                       i === highlightIndex
@@ -231,8 +243,10 @@ export function SearchExpand({
                     <span className="truncate text-foreground">
                       {s.keyword}
                     </span>
-                    <span className="flex-shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
-                      {s.kind} · {providerLabel(s.provider)}
+                    <span
+                      className={`flex-shrink-0 rounded-full px-2 py-0.5 text-[10px] tracking-wide ${providerBadgeClass[s.provider]}`}
+                    >
+                      {providerLabel(s.provider)}
                     </span>
                   </button>
                 ))}

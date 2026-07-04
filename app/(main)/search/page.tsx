@@ -68,9 +68,10 @@ function SearchPageContent() {
         <SearchBar
           keyword={keyword}
           onKeywordChange={setKeyword}
-          onSubmit={() => {
-            search(1);
-            router.replace(`/search?q=${encodeURIComponent(keyword.trim())}`);
+          onSubmit={(kw) => {
+            const q = (kw ?? keyword).trim();
+            search(1, q);
+            router.replace(`/search?q=${encodeURIComponent(q)}`);
           }}
           loading={isSearching}
           autoFocus
