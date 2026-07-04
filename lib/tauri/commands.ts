@@ -75,6 +75,42 @@ export interface SearchSong {
   duration: number;
   provider: string;
   platform_id: string;
+  /** 付费类型：0=免费, 1=VIP, 4/8=付费专辑等（具体取值见各音源） */
+  fee?: number;
+  /** 是否需要 VIP 才能播放 */
+  vip?: boolean;
+  /** 标称音质描述（如 "无损 FLAC"），无数据时为空 */
+  quality?: string;
+}
+
+/** 搜索联想条目 */
+export interface SearchSuggestion {
+  /** 关键词文本 */
+  keyword: string;
+  /** 命中类型：song / singer / album / playlist / default */
+  kind: string;
+  /** 对应平台 ID（若该联想项为单曲），便于直接播放/跳转 */
+  platform_id: string;
+  provider: string;
+}
+
+/** 播放限制分类 */
+export interface PlaybackRestriction {
+  /** login_required | paid_required | copyright_unavailable | trial_only | vip_required | url_unavailable */
+  category: string;
+  /** login | upgrade | purchase | switch_source */
+  action: string;
+  message: string;
+  provider: string;
+}
+
+/** 获取播放链接的结构化返回值 */
+export interface SongUrlResult {
+  /** 播放链接，成功时为非空 URL，失败时为空字符串 */
+  url: string;
+  success: boolean;
+  /** 失败时的限制信息；成功时为 null */
+  restriction: PlaybackRestriction | null;
 }
 
 /**
@@ -91,20 +127,35 @@ export function searchSongs(
   pageSize: number | undefined,
   provider: MusicProvider,
 ): Promise<SearchSong[]> {
-  return invoke("search_songs", { keyword, page, pageSize, provider });
+  // page / pageSize 在 Rust 端定义为 Option<i32>，传 undefined 会被序列化为 null 吗？
+  // Tauri 对 undefined 字段不会发送，Rust 端对应 Option 将取 None。保持与原实现一致。
+  return invoke<SearchSong[]>("search_songs", { keyword, page, pageSize, provider });
 }
 
 /**
- * 获取播放链接
+ * 搜索联想（搜索建议）
+ * @param keyword - 输入关键词
+ * @param provider - 音源："qq" | "netease"
+ * @returns 联想条目列表
+ */
+export function searchSuggestions(
+  keyword: string,
+  provider: MusicProvider,
+): Promise<SearchSuggestion[]> {
+  return invoke<SearchSuggestion[]>("search_suggestions", { keyword, provider });
+}
+
+/**
+ * 获取播放链接（结构化结果，含播放限制分类）
  * @param provider - 平台标识："qq" | "netease"
  * @param platformId - 平台内的歌曲 ID
- * @returns 播放链接 URL
+ * @returns 结构化结果；成功时 url 非空，失败时 restriction 不为 null
  */
 export function getSongUrl(
   provider: string,
   platformId: string,
-): Promise<string> {
-  return invoke("get_song_url", { provider, platformId });
+): Promise<SongUrlResult> {
+  return invoke<SongUrlResult>("get_song_url", { provider, platformId });
 }
 
 // ========== 歌词相关命令 ==========

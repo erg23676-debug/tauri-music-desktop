@@ -143,7 +143,7 @@ body {
     width: 80px;
   }
   to {
-    width: 320px;
+    width: 420px;
   }
 }
 
@@ -152,6 +152,24 @@ body {
   overflow: hidden;
   white-space: nowrap;
   will-change: width;
+}
+
+/* 搜索下拉面板入场：从 input 下方轻微下滑 + 缩放 + 渐入 */
+@keyframes search-panel-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.animate-search-panel {
+  animation: search-panel-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-origin: top center;
+  will-change: opacity, transform;
 }
 
 /* ========== 液态玻璃 (Liquid Glass) ========== */

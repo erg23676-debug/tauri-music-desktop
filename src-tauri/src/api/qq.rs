@@ -1,8 +1,8 @@
-use crate::api::{UserInfo, SearchSong};
+use crate::api::{build_client, load_cookie, DEFAULT_USER_AGENT, PlaybackRestriction, SearchSong, SongUrlResult, SearchSuggestion};
 use crate::utils::logger;
 
 /// QQ 音乐质量候选
-const QQ_QUALITY_CANDIDATES: &[(&str, &str, &str)] = &[
+pub const QQ_QUALITY_CANDIDATES: &[(&str, &str, &str)] = &[
     ("RS01", ".flac", "Hi-Res FLAC"),
     ("F000", ".flac", "无损 FLAC"),
     ("M800", ".mp3", "320k MP3"),
@@ -10,10 +10,13 @@ const QQ_QUALITY_CANDIDATES: &[(&str, &str, &str)] = &[
     ("C400", ".m4a", "AAC/M4A"),
 ];
 
+const REFERER: &str = "https://y.qq.com/";
+const MODULE: &str = "qq";
+
 /// QQ 音乐搜索
 pub async fn search(keyword: &str, page: i32, page_size: i32) -> Result<Vec<SearchSong>, String> {
-    let module = "qq";
     let url = "https://u.y.qq.com/cgi-bin/musicu.fcg";
+    let cookie = load_cookie(MODULE);
 
     let req_body = serde_json::json!({
         "music.search.SearchCgiService": {
@@ -28,29 +31,35 @@ pub async fn search(keyword: &str, page: i32, page_size: i32) -> Result<Vec<Sear
         }
     });
 
-    logger::api_request(module, "POST", url, &[]);
+    logger::api_request(MODULE, "POST", url, &[]);
 
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(10))
-        .build()
-        .map_err(|e| format!("[{}] 创建客户端失败: {}", module, e))?;
-
-    let response = client
+    let client = build_client(MODULE)?;
+    let mut request = client
         .post(url)
-        .header("Referer", "https://y.qq.com/")
-        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+        .header("Referer", REFERER)
+        .header("User-Agent", DEFAULT_USER_AGENT)
         .header("Content-Type", "application/json")
-        .json(&req_body)
+        .json(&req_body);
+
+    if !cookie.is_empty() {
+        request = request.header("Cookie", &cookie);
+    }
+
+    let response = request
         .send()
         .await
-        .map_err(|e| format!("[{}] 请求失败: {}", module, e))?;
+        .map_err(|e| format!("[{}] 请求失败: {}", MODULE, e))?;
 
     let status = response.status().as_u16();
-    let body = response.text().await.map_err(|e| format!("[{}] 读取响应失败: {}", module, e))?;
+    let body = response
+        .text()
+        .await
+        .map_err(|e| format!("[{}] 读取响应失败: {}", MODULE, e))?;
 
-    logger::api_response(module, status, &body);
+    logger::api_response(MODULE, status, &body);
 
-    let json: serde_json::Value = serde_json::from_str(&body).map_err(|e| format!("[{}] 解析 JSON 失败: {}", module, e))?;
+    let json: serde_json::Value = serde_json::from_str(&body)
+        .map_err(|e| format!("[{}] 解析 JSON 失败: {}", MODULE, e))?;
 
     let data = json
         .get("music.search.SearchCgiService")
@@ -66,8 +75,12 @@ pub async fn search(keyword: &str, page: i32, page_size: i32) -> Result<Vec<Sear
 
     for item in data {
         let id = item.get("id").and_then(|v| v.as_i64()).unwrap_or(0).to_string();
-        let name = item.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
-        
+        let name = item
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+
         let artist = item
             .get("singer")
             .and_then(|v| v.as_array())
@@ -93,12 +106,53 @@ pub async fn search(keyword: &str, page: i32, page_size: i32) -> Result<Vec<Sear
             .unwrap_or("");
 
         let cover = if !album_mid.is_empty() {
-            format!("https://y.qq.com/music/photo_new/T002R300x300M000{}.jpg?max_age=2592000", album_mid)
+            format!(
+                "https://y.qq.com/music/photo_new/T002R300x300M000{}.jpg?max_age=2592000",
+                album_mid
+            )
         } else {
             String::new()
         };
 
         let duration = item.get("interval").and_then(|v| v.as_u64()).unwrap_or(0) * 1000;
+
+        // 付费信息：pay.pay_play==1 表示需付费
+        let pay = item.get("pay");
+        let pay_play = pay
+            .and_then(|v| v.get("pay_play"))
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0);
+        let price_album = pay
+            .and_then(|v| v.get("price_album"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        let (fee, vip) = if pay_play == 1 {
+            if price_album > 0.0 {
+                (4, false)
+            } else {
+                (1, true)
+            }
+        } else {
+            (0, false)
+        };
+
+        // 标称音质：优先取 file 字段中 quality 描述；线索较少，先用 size 信息粗略判断
+        let quality = item
+            .get("file")
+            .and_then(|v| v.get("size_hires"))
+            .and_then(|v| v.as_i64())
+            .map(|n| if n > 0 { "Hi-Res FLAC".to_string() } else { String::new() })
+            .unwrap_or_default();
+
+        // mid 是 QQ 真正用于播放的 songmid
+        let platform_id = item
+            .get("mid")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| {
+                // 退回到数字 id 再转字符串
+                item.get("id").and_then(|v| v.as_i64()).map(|n| n.to_string()).unwrap_or_default()
+            });
 
         songs.push(SearchSong {
             id: format!("qq_{}", id),
@@ -108,19 +162,174 @@ pub async fn search(keyword: &str, page: i32, page_size: i32) -> Result<Vec<Sear
             cover,
             duration,
             provider: "qq".to_string(),
-            platform_id: id,
+            platform_id,
+            fee,
+            vip,
+            quality,
         });
     }
 
     Ok(songs)
 }
 
-/// 获取 QQ 音乐播放链接
-pub async fn get_song_url(song_mid: &str) -> Result<String, String> {
-    let module = "qq";
-    let url = "https://u.y.qq.com/cgi-bin/musicu.fcg";
+/// QQ 音乐搜索联想（smartbox）
+pub async fn search_suggestions(keyword: &str) -> Result<Vec<SearchSuggestion>, String> {
+    let url = "https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg";
+    let cookie = load_cookie(MODULE);
 
-    for (prefix, _ext, _quality) in QQ_QUALITY_CANDIDATES {
+    let params = format!(
+        "key={}&format=json&inCharset=utf-8&outCharset=utf-8",
+        keyword
+    );
+    let full_url = format!("{}?{}", url, params);
+
+    logger::api_request(MODULE, "GET", &full_url, &[]);
+
+    let client = build_client(MODULE)?;
+    let mut request = client
+        .get(&full_url)
+        .header("Referer", REFERER)
+        .header("User-Agent", DEFAULT_USER_AGENT);
+
+    if !cookie.is_empty() {
+        request = request.header("Cookie", &cookie);
+    }
+
+    let response = request
+        .send()
+        .await
+        .map_err(|e| format!("[{}] 请求失败: {}", MODULE, e))?;
+
+    let status = response.status().as_u16();
+    let body = response
+        .text()
+        .await
+        .map_err(|e| format!("[{}] 读取响应失败: {}", MODULE, e))?;
+
+    logger::api_response(MODULE, status, &body);
+
+    let json: serde_json::Value = serde_json::from_str(&body)
+        .map_err(|e| format!("[{}] 解析 JSON 失败: {}", MODULE, e))?;
+
+    let smartbox = json
+        .get("data")
+        .and_then(|v| v.get("smartbox"))
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
+
+    let mut suggestions = Vec::new();
+
+    // 歌手
+    if let Some(list) = smartbox
+        .get("singer")
+        .and_then(|v| v.get("list"))
+        .and_then(|v| v.as_array())
+    {
+        for item in list {
+            let name = item
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let mid = item
+                .get("mid")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            if !name.is_empty() {
+                suggestions.push(SearchSuggestion {
+                    keyword: name,
+                    kind: "singer".to_string(),
+                    platform_id: mid,
+                    provider: "qq".to_string(),
+                });
+            }
+        }
+    }
+
+    // 单曲
+    if let Some(list) = smartbox
+        .get("song")
+        .and_then(|v| v.get("list"))
+        .and_then(|v| v.as_array())
+    {
+        for item in list {
+            let name = item
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let mid = item
+                .get("mid")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            if !name.is_empty() {
+                suggestions.push(SearchSuggestion {
+                    keyword: name,
+                    kind: "song".to_string(),
+                    platform_id: mid,
+                    provider: "qq".to_string(),
+                });
+            }
+        }
+    }
+
+    // 专辑
+    if let Some(list) = smartbox
+        .get("album")
+        .and_then(|v| v.get("list"))
+        .and_then(|v| v.as_array())
+    {
+        for item in list {
+            let name = item
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let mid = item
+                .get("mid")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            if !name.is_empty() {
+                suggestions.push(SearchSuggestion {
+                    keyword: name,
+                    kind: "album".to_string(),
+                    platform_id: mid,
+                    provider: "qq".to_string(),
+                });
+            }
+        }
+    }
+
+    Ok(suggestions)
+}
+
+/// 根据 QQ Cookie 提取 uin（用于播放链接请求中的 uin 字段）
+fn uin_from_cookie(cookie: &str) -> String {
+    for part in cookie.split(';') {
+        let trimmed = part.trim();
+        if let Some((key, value)) = trimmed.split_once('=') {
+            let key = key.trim();
+            let value = value.trim();
+            if key == "uin" || key == "qqmusic_uin" || key == "p_uin" {
+                let num: String = value.chars().filter(|c| c.is_ascii_digit()).collect();
+                if !num.is_empty() {
+                    return num;
+                }
+            }
+        }
+    }
+    String::new()
+}
+
+/// 获取 QQ 音乐播放链接（结构化结果）
+pub async fn get_song_url(song_mid: &str, cookie: &str) -> Result<SongUrlResult, String> {
+    let url = "https://u.y.qq.com/cgi-bin/musicu.fcg";
+    let uin = uin_from_cookie(cookie);
+
+    for (prefix, ext, _quality_label) in QQ_QUALITY_CANDIDATES {
         let req_body = serde_json::json!({
             "req_0": {
                 "module": "vkey.GetVkeyServer",
@@ -129,38 +338,43 @@ pub async fn get_song_url(song_mid: &str) -> Result<String, String> {
                     "guid": "10000",
                     "songmid": [song_mid],
                     "songtype": [0],
-                    "uin": "0",
-                    "loginflag": 1,
+                    "uin": if uin.is_empty() { "0".to_string() } else { uin.clone() },
+                    "loginflag": if uin.is_empty() { 0 } else { 1 },
                     "platform": "20",
-                    "filename": [format!("{}{}{}", prefix, song_mid, _ext)]
+                    "filename": [format!("{}{}{}", prefix, song_mid, ext)]
                 }
             }
         });
 
-        logger::api_request(module, "POST", url, &[]);
+        logger::api_request(MODULE, "POST", url, &[]);
 
-        let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(10))
-            .build()
-            .map_err(|e| format!("[{}] 创建客户端失败: {}", module, e))?;
-
-        let response = client
+        let client = build_client(MODULE)?;
+        let mut request = client
             .post(url)
-            .header("Referer", "https://y.qq.com/")
-            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+            .header("Referer", REFERER)
+            .header("User-Agent", DEFAULT_USER_AGENT)
             .header("Content-Type", "application/json")
-            .json(&req_body)
+            .json(&req_body);
+
+        if !cookie.is_empty() {
+            request = request.header("Cookie", cookie);
+        }
+
+        let response = request
             .send()
             .await
-            .map_err(|e| format!("[{}] 请求失败: {}", module, e))?;
+            .map_err(|e| format!("[{}] 请求失败: {}", MODULE, e))?;
 
         let status = response.status().as_u16();
-        let body = response.text().await.map_err(|e| format!("[{}] 读取响应失败: {}", module, e))?;
+        let body = response
+            .text()
+            .await
+            .map_err(|e| format!("[{}] 读取响应失败: {}", MODULE, e))?;
 
-        logger::api_response(module, status, &body);
+        logger::api_response(MODULE, status, &body);
 
         let json: serde_json::Value = serde_json::from_str(&body)
-            .map_err(|e| format!("[{}] 解析 JSON 失败: {}", module, e))?;
+            .map_err(|e| format!("[{}] 解析 JSON 失败: {}", MODULE, e))?;
 
         let purl = json
             .get("req_0")
@@ -182,20 +396,55 @@ pub async fn get_song_url(song_mid: &str) -> Result<String, String> {
                 .and_then(|v| v.as_str())
                 .unwrap_or("https://dl.stream.qqmusic.qq.com/");
 
-            return Ok(format!("{}{}", sip, purl));
+            return Ok(SongUrlResult {
+                url: format!("{}{}", sip, purl),
+                success: true,
+                restriction: None,
+            });
         }
     }
 
-    Err("[qq] 无法获取播放链接，可能需要 VIP 或版权限制".to_string())
+    // 所有质量档位均无 purl，判断限制类型
+    let restriction = classify_playback_restriction(cookie);
+    Ok(SongUrlResult {
+        url: String::new(),
+        success: false,
+        restriction: Some(restriction),
+    })
+}
+
+/// QQ 播放限制分类
+/// 对应原 server.js 的 classifyQQPlaybackRestriction
+pub fn classify_playback_restriction(cookie: &str) -> PlaybackRestriction {
+    let has_uin = !uin_from_cookie(cookie).is_empty();
+    let has_key = cookie.contains("qm_keyst=")
+        || cookie.contains("qqmusic_key=")
+        || cookie.contains("music_key=");
+
+    if !has_uin || !has_key {
+        return PlaybackRestriction {
+            category: "login_required".to_string(),
+            action: "login".to_string(),
+            message: "未登录 QQ 音乐，请先登录".to_string(),
+            provider: "qq".to_string(),
+        };
+    }
+
+    // 已登录但仍无法获取：通常为版权/付费限制
+    PlaybackRestriction {
+        category: "copyright_unavailable".to_string(),
+        action: "switch_source".to_string(),
+        message: "该歌曲在 QQ 音乐无法播放（版权或 VIP 限制），可尝试切换音源".to_string(),
+        provider: "qq".to_string(),
+    }
 }
 
 /// 获取 QQ 音乐用户信息
-pub async fn get_user_info(cookie: &str) -> Result<UserInfo, String> {
-    let module = "qq";
-    let uin = extract_qq_uin(cookie);
+pub async fn get_user_info(cookie: &str) -> Result<crate::api::UserInfo, String> {
+    let uin = uin_from_cookie(cookie);
 
     if uin.is_empty() {
-        return Ok(UserInfo {
+        return Ok(crate::api::UserInfo {
             provider: "qq".to_string(),
             logged_in: false,
             user_id: String::new(),
@@ -210,25 +459,28 @@ pub async fn get_user_info(cookie: &str) -> Result<UserInfo, String> {
         uin = uin
     );
 
-    logger::api_request(module, "GET", &url, &[]);
+    logger::api_request(MODULE, "GET", &url, &[]);
 
     let client = reqwest::Client::new();
     let response = client
         .get(&url)
         .header("Cookie", cookie)
-        .header("Referer", "https://y.qq.com/")
-        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+        .header("Referer", REFERER)
+        .header("User-Agent", DEFAULT_USER_AGENT)
         .send()
         .await
-        .map_err(|e| format!("[{}] 请求失败: {}", module, e))?;
+        .map_err(|e| format!("[{}] 请求失败: {}", MODULE, e))?;
 
     let status = response.status().as_u16();
-    let body = response.text().await.map_err(|e| format!("[{}] 读取响应失败: {}", module, e))?;
+    let body = response
+        .text()
+        .await
+        .map_err(|e| format!("[{}] 读取响应失败: {}", MODULE, e))?;
 
-    logger::api_response(module, status, &body);
+    logger::api_response(MODULE, status, &body);
 
     if body.is_empty() {
-        return Ok(UserInfo {
+        return Ok(crate::api::UserInfo {
             provider: "qq".to_string(),
             logged_in: true,
             user_id: uin.clone(),
@@ -238,19 +490,50 @@ pub async fn get_user_info(cookie: &str) -> Result<UserInfo, String> {
         });
     }
 
-    let json: serde_json::Value = serde_json::from_str(&body).map_err(|e| format!("[{}] 解析 JSON 失败: {}", module, e))?;
+    let json: serde_json::Value = serde_json::from_str(&body)
+        .map_err(|e| format!("[{}] 解析 JSON 失败: {}", MODULE, e))?;
 
     let data = json.get("data").cloned().unwrap_or(serde_json::Value::Null);
-    let creator = data.get("creator").or(data.get("user")).or(data.get("profile")).cloned().unwrap_or(serde_json::Value::Null);
+    let creator = data
+        .get("creator")
+        .or(data.get("user"))
+        .or(data.get("profile"))
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
 
-    let nickname = creator.get("nick").or(creator.get("nickname")).and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let avatar = creator.get("headpic").or(creator.get("avatar")).and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let vip_type = data.get("vipType").or(data.get("vip_type")).and_then(|v| v.as_i64()).unwrap_or(0);
+    let nickname = creator
+        .get("nick")
+        .or(creator.get("nickname"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let avatar = creator
+        .get("headpic")
+        .or(creator.get("avatar"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let vip_type = data
+        .get("vipType")
+        .or(data.get("vip_type"))
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0);
 
-    let vip_label = if vip_type >= 10 { "SVIP" } else if vip_type > 0 { "VIP" } else { "无VIP" }.to_string();
-    let display_name = if !nickname.is_empty() { nickname } else { format!("QQ {}", uin) };
+    let vip_label = if vip_type >= 10 {
+        "SVIP"
+    } else if vip_type > 0 {
+        "VIP"
+    } else {
+        "无VIP"
+    }
+    .to_string();
+    let display_name = if !nickname.is_empty() {
+        nickname
+    } else {
+        format!("QQ {}", uin)
+    };
 
-    Ok(UserInfo {
+    Ok(crate::api::UserInfo {
         provider: "qq".to_string(),
         logged_in: true,
         user_id: uin,
@@ -258,22 +541,4 @@ pub async fn get_user_info(cookie: &str) -> Result<UserInfo, String> {
         avatar,
         vip_label,
     })
-}
-
-/// 从 QQ Cookie 中提取 uin
-fn extract_qq_uin(cookie: &str) -> String {
-    for part in cookie.split(';') {
-        let part = part.trim();
-        if let Some((key, value)) = part.split_once('=') {
-            let key = key.trim();
-            let value = value.trim();
-            if key == "uin" || key == "qqmusic_uin" || key == "p_uin" {
-                let num: String = value.chars().filter(|c| c.is_ascii_digit()).collect();
-                if !num.is_empty() {
-                    return num;
-                }
-            }
-        }
-    }
-    String::new()
 }

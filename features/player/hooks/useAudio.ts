@@ -243,7 +243,18 @@ export function useAudio() {
       // 如果 URL 为空但有平台信息，先获取 URL
       if (!audioUrl && current.provider && current.platformId) {
         try {
-          audioUrl = await getSongUrl(current.provider, current.platformId);
+          const songUrlResult = await getSongUrl(current.provider, current.platformId);
+          if (songUrlResult.success && songUrlResult.url) {
+            audioUrl = songUrlResult.url;
+          } else if (songUrlResult.restriction) {
+            if (playSessionRef.current !== sessionId) return;
+            handlePlayFailure(songUrlResult.restriction.message);
+            return;
+          } else {
+            if (playSessionRef.current !== sessionId) return;
+            handlePlayFailure("播放链接为空");
+            return;
+          }
         } catch (error) {
           // 会话熔断：检查是否是最新请求
           if (playSessionRef.current !== sessionId) return;

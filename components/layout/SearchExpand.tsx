@@ -1,8 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { Search, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Search, X, Loader2, History, Trash2 } from "lucide-react";
 import { LiquidGlass } from "@/components/ui";
+import { useProviderStore } from "@/stores/provider";
+import {
+  useSearchStore,
+  useSearchSuggestions,
+  providerLabel,
+} from "@/features/search";
 
 interface SearchExpandProps {
   keyword: string;
@@ -14,9 +20,13 @@ interface SearchExpandProps {
 }
 
 /**
- * 搜索输入框：独立于导航胶囊，自带 LiquidGlass 胶囊外壳。
- * 搜索模式时展开（80px → 320px），关闭时收缩淡出（320px → 80px → opacity 0）。
+ * 顶栏展开式搜索输入框。
+ * 搜索模式时展开（80px → 320px），关闭时收缩淡出。
  * 挂载后自动聚焦；点击外部或失焦时先收缩再关闭。
+ *
+ * 下拉面板（液态玻璃）在 input 获焦时自动展开，分两段：
+ *   1) 最近搜索（store.history）置于顶部，点击即复用关键词并切到当时音源
+ *   2) 联想词（store.suggestions）置于下方，点击即触发搜索
  */
 export function SearchExpand({
   keyword,
@@ -27,11 +37,32 @@ export function SearchExpand({
 }: SearchExpandProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [showPanel, setShowPanel] = useState(true);
+  const [highlightIndex, setHighlightIndex] = useState(-1);
+
+  // 联想词拉取
+  useSearchSuggestions();
+  const suggestions = useSearchStore((s) => s.suggestions);
+  const isLoadingSuggestions = useSearchStore(
+    (s) => s.isLoadingSuggestions,
+  );
+  const history = useSearchStore((s) => s.history);
+  const clearHistory = useSearchStore((s) => s.clearHistory);
+
+  const setProvider = useProviderStore((s) => s.setProvider);
+  const currentProvider = useProviderStore((s) => s.provider);
 
   // 挂载后自动聚焦
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  const triggerClose = () => {
+    inputRef.current?.blur();
+    setShowPanel(false);
+    onStartClose();
+    onClose();
+  };
 
   // 点击组件外部关闭
   useEffect(() => {
@@ -44,44 +75,172 @@ export function SearchExpand({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** 关闭：直接关闭，不做收缩动画 */
-  const triggerClose = () => {
-    inputRef.current?.blur();
-    onStartClose();
-    onClose();
+  /** 选中某关键词：填入 → 触发搜索 → 关闭面板 */
+  const pickKeyword = (kw: string) => {
+    setKeyword(kw);
+    setShowPanel(false);
+    setHighlightIndex(-1);
+    onSearch();
+  };
+
+  /** 选中历史项：同时切换到当时的音源 */
+  const pickHistory = (kw: string, p: "qq" | "netease") => {
+    if (p !== currentProvider) setProvider(p);
+    pickKeyword(kw);
+  };
+
+  // 可被键盘高亮的项（仅联想参与键盘导航；历史用鼠标点击）
+  const flatSuggestions = suggestions;
+  const hasKeyword = keyword.trim().length > 0;
+  const showHistory = history.length > 0;
+  const showSuggestions = hasKeyword;
+  const panelVisible =
+    showPanel && (showHistory || showSuggestions);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      pickKeyword(keyword);
+      return;
+    }
+    if (e.key === "Escape") {
+      triggerClose();
+      return;
+    }
+    if (!panelVisible) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setHighlightIndex((i) => Math.min(i + 1, flatSuggestions.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setHighlightIndex((i) => Math.max(i - 1, -1));
+    } else if (e.key === "Tab" && highlightIndex >= 0) {
+      e.preventDefault();
+      pickKeyword(flatSuggestions[highlightIndex]?.keyword ?? "");
+    }
   };
 
   return (
-    <div ref={containerRef} className="flex h-full items-stretch">
-      <LiquidGlass
-        borderRadius={999}
-        className="animate-search-expand"
-      >
-        <div className="flex h-full items-center gap-1.5 overflow-hidden whitespace-nowrap px-3">
+    <div
+      ref={containerRef}
+      className="relative flex h-full items-stretch"
+    >
+      <LiquidGlass borderRadius={999} className="animate-search-expand">
+        <div className="flex h-full items-center gap-1.5 whitespace-nowrap px-3">
           <Search className="h-4 w-4 flex-none text-muted-foreground" />
           <input
             ref={inputRef}
             type="text"
             value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") onSearch();
-              if (e.key === "Escape") triggerClose();
+            onChange={(e) => {
+              setKeyword(e.target.value);
+              setShowPanel(true);
+              setHighlightIndex(-1);
             }}
-            onBlur={triggerClose}
+            onFocus={() => setShowPanel(true)}
+            onKeyDown={handleKeyDown}
+            onBlur={() => {
+              // 失焦时不立即关闭，由外部 pointerdown 判定；
+              // 这里仅收起面板以避免点击下拉项时 input 已 blur 导致样式不一致
+            }}
             placeholder="搜索歌曲、歌手、专辑..."
             className="flex-1 min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setKeyword("")}
-            className="flex flex-none cursor-pointer items-center p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+            onClick={() => {
+              setKeyword("");
+              setHighlightIndex(-1);
+            }}
+            className="flex flex-none cursor-pointer items-center justify-center p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+            aria-label="清空"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
       </LiquidGlass>
+
+      {/* 下拉面板：历史在上 + 联想在下 */}
+      {panelVisible && (
+        <div className="animate-search-panel absolute left-1/2 top-full z-30 mt-1 w-[420px]">
+          <div className="max-h-80 overflow-y-auto rounded-2xl border border-border/60 bg-card/80 p-1.5 shadow-lg backdrop-blur-xl">
+            {/* 最近搜索 */}
+            {showHistory && (
+              <div className="mb-1">
+                <div className="mb-1 flex items-center justify-between px-2 pt-1">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                    <History className="h-3 w-3" />
+                    最近搜索
+                  </div>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={clearHistory}
+                    className="flex cursor-pointer items-center gap-1 text-[11px] leading-none text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <Trash2 className="h-3 w-3 shrink-0" />
+                    <span className="leading-none">清空</span>
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5 px-1 pb-1">
+                  {history.map((h, i) => (
+                    <button
+                      key={`${h.keyword}-${h.provider}-${i}`}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => pickHistory(h.keyword, h.provider)}
+                      className="cursor-pointer rounded-full bg-muted/60 px-2.5 py-1 text-xs leading-none text-foreground transition-colors hover:bg-muted"
+                    >
+                      <span>{h.keyword}</span>
+                      <span className="ml-1.5 text-muted-foreground">
+                        · {providerLabel(h.provider)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 联想词 */}
+            {showSuggestions && (
+              <div className="border-t border-border/40 pt-1">
+                {isLoadingSuggestions && suggestions.length === 0 && (
+                  <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    加载中...
+                  </div>
+                )}
+                {!isLoadingSuggestions && suggestions.length === 0 && (
+                  <div className="px-3 py-2 text-xs text-muted-foreground">
+                    无联想词
+                  </div>
+                )}
+                {suggestions.map((s, i) => (
+                  <button
+                    key={`${s.kind}-${s.keyword}-${i}`}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onMouseEnter={() => setHighlightIndex(i)}
+                    onClick={() => pickKeyword(s.keyword)}
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm leading-none transition-colors ${
+                      i === highlightIndex
+                        ? "bg-muted"
+                        : "hover:bg-muted/50"
+                    }`}
+                  >
+                    <span className="truncate text-foreground">
+                      {s.keyword}
+                    </span>
+                    <span className="flex-shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+                      {s.kind} · {providerLabel(s.provider)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+)}
     </div>
   );
 }

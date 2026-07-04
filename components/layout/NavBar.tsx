@@ -16,6 +16,7 @@ import { GlassPill } from "@/components/ui";
 import { ProviderToggle } from "@/components/layout/ProviderToggle";
 import { SearchExpand } from "@/components/layout/SearchExpand";
 import { UserWindow } from "@/components/layout/UserWindow";
+import { useSearchStore } from "@/features/search";
 
 /** 优先展示的音源顺序：用于在顶栏右侧挑一个已登录用户展示。 */
 const PROVIDER_PRIORITY: MusicProvider[] = ["netease", "qq"];
@@ -34,11 +35,13 @@ export function NavBar() {
   const [showUserWindow, setShowUserWindow] = useState(false);
   const [searchMode, setSearchMode] = useState(false);
   const [searchClosing, setSearchClosing] = useState(false);
-  const [keyword, setKeyword] = useState("");
   const rightAreaRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const pathname = usePathname();
   const userInfos = useUserStore((s) => s.userInfos);
+  // 搜索关键词由 useSearchStore 统一管理，便于联想 hook 与 /search 页面共享
+  const keyword = useSearchStore((s) => s.keyword);
+  const setKeyword = useSearchStore((s) => s.setKeyword);
 
   useEffect(() => setIsMounted(true), []);
 

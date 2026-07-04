@@ -1,4 +1,4 @@
-use crate::api::{self, SearchSong};
+use crate::api::{self, SearchSong, SearchSuggestion, SongUrlResult};
 
 /// 搜索歌曲（按 provider 指定单一平台：QQ 音乐 / 网易云）
 #[tauri::command]
@@ -18,8 +18,23 @@ pub async fn search_songs(
     api::search_songs(&keyword, page, page_size, &provider).await
 }
 
-/// 获取播放链接
+/// 搜索联想（搜索建议）
 #[tauri::command]
-pub async fn get_song_url(provider: String, platform_id: String) -> Result<String, String> {
+pub async fn search_suggestions(
+    keyword: String,
+    provider: String,
+) -> Result<Vec<SearchSuggestion>, String> {
+    if keyword.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    api::search_suggestions(keyword.trim(), &provider).await
+}
+
+/// 获取播放链接（结构化结果，含播放限制分类）
+#[tauri::command]
+pub async fn get_song_url(
+    provider: String,
+    platform_id: String,
+) -> Result<SongUrlResult, String> {
     api::get_song_url(&provider, &platform_id).await
 }

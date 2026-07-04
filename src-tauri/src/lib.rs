@@ -29,6 +29,7 @@ pub fn run() {
             commands::user::get_all_user_infos,
             commands::user::logout,
             commands::search::search_songs,
+            commands::search::search_suggestions,
             commands::search::get_song_url,
             commands::lyrics::get_lyrics,
         ])
