@@ -23,8 +23,8 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
   const coverStack = top3;
 
   return (
-    <LiquidGlass borderRadius={12} className="w-full overflow-hidden">
-      <section className="overflow-hidden p-4">
+    <LiquidGlass borderRadius={12} className="h-full w-full overflow-hidden">
+      <section className="flex h-full flex-col overflow-hidden p-4">
         {/* 标题行：左标题 + 右"刚刚更新" */}
         <Link
           href={detailHref}
@@ -86,7 +86,7 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
           </div>
 
           {/* 右侧：歌曲列表（序号 + 歌名 - 歌手） */}
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-1 flex-col justify-between">
             {top3.map((song, idx) => {
               const n = idx + 1;
               return (
