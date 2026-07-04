@@ -12,11 +12,10 @@ export default function HomePage() {
   const { ranks, loading, provider, refresh, playSong } = useRank();
 
   return (
-    <div className="p-6">
+    <div className="pt-6">
       {/* 标题区 */}
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-2 px-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-primary" />
           <h1 className="text-xl font-semibold text-foreground">排行榜</h1>
           <span className="text-sm text-muted-foreground">
             · {provider === "qq" ? "QQ音乐" : "网易云"}
