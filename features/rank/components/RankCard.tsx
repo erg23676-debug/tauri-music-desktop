@@ -24,16 +24,15 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
 
   return (
     <LiquidGlass borderRadius={12} className="h-full w-full overflow-hidden">
-      <section className="flex h-full flex-col overflow-hidden p-4">
+      <section className="flex h-full flex-col overflow-hidden p-3">
         {/* 标题行：左标题 + 右"刚刚更新" */}
         <Link
           href={detailHref}
-          className="group mb-3 flex cursor-pointer items-center justify-between"
+          className="group mb-2 flex cursor-pointer items-center justify-between"
         >
           <h3 className="text-base font-bold text-foreground">{title}</h3>
-          <span className="flex items-center gap-1 text-xs text-muted-foreground transition-colors group-hover:text-foreground">
+          <span className="flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
             刚刚更新
-            <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
           </span>
         </Link>
 
@@ -86,17 +85,16 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
           </div>
 
           {/* 右侧：歌曲列表（序号 + 歌名 - 歌手） */}
-          <div className="flex min-w-0 flex-1 flex-col justify-between py-1">
+          <div className="flex min-w-0 flex-1 flex-col justify-between h-[80px]">
             {top3.map((song, idx) => {
               const n = idx + 1;
               return (
                 <div
                   key={`${song.id}-${idx}`}
-                  className="group flex min-h-0 flex-1 cursor-pointer items-center gap-2.5 px-1"
-                  onClick={() => onPlay(song, songs)}
+                  className="group flex min-h-0 flex-1 items-center gap-2.5 px-1"
                 >
                   <span
-                    className={`w-5 flex-shrink-0 text-center text-base font-bold tabular-nums ${
+                    className={`w-5 flex-shrink-0 text-center text-sm font-bold tabular-nums ${
                       n === 1
                         ? "text-amber-500"
                         : n === 2
@@ -108,7 +106,7 @@ export function RankCard({ rank, onPlay }: RankCardProps) {
                   >
                     {n}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-base text-foreground">
+                  <span className="min-w-0 flex-1 truncate text-sm text-foreground">
                     <span className="font-medium">{song.name}</span>
                     <span className="text-muted-foreground">
                       {song.artist ? ` - ${song.artist}` : ""}
