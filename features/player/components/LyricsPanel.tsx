@@ -127,6 +127,8 @@ function getWordHighlightStates(
 /**
  * 歌词面板组件
  * 在沉浸式视图右侧显示歌词
+ * - 逐字歌词（words.length > 0）：逐字高亮动画
+ * - 非逐字歌词：整行高亮，无逐字动画
  */
 export function LyricsPanel({ visible }: LyricsPanelProps) {
   const { currentTime, isPlaying } = usePlayerStore();
@@ -198,9 +200,7 @@ export function LyricsPanel({ visible }: LyricsPanelProps) {
             {lyrics.map((line, index) => {
               const isCurrentLine = index === currentLineIndex;
               const nextLine = lyrics[index + 1];
-              const wordStates = isCurrentLine
-                ? getWordHighlightStates(line, nextLine, currentTime)
-                : [];
+              const hasWordData = line.words.length > 0 && line.char_count > 0;
 
               return (
                 <div
@@ -214,10 +214,11 @@ export function LyricsPanel({ visible }: LyricsPanelProps) {
                         : "text-white/60 text-base"
                   }`}
                 >
-                  {isCurrentLine ? (
-                    // 逐字渲染：使用 CSS ::after 实现高亮
+                  {isCurrentLine && hasWordData ? (
+                    // 逐字渲染：使用 CSS ::after 实现高亮动画
                     <span className="lyrics-line">
                       {line.text.split('').map((char, charIndex) => {
+                        const wordStates = getWordHighlightStates(line, nextLine, currentTime);
                         const state = wordStates[charIndex] || { active: false, duration: 0.3 };
                         return (
                           <span
@@ -234,6 +235,7 @@ export function LyricsPanel({ visible }: LyricsPanelProps) {
                       })}
                     </span>
                   ) : (
+                    // 非逐字渲染：整行文本，当前行高亮，无逐字动画
                     line.text
                   )}
                 </div>
