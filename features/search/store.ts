@@ -60,6 +60,7 @@ export interface SearchState {
   clearResults: () => void;
   pushHistory: (kw: string, provider: MusicProvider) => void;
   clearHistory: () => void;
+  removeHistory: (kw: string, provider: MusicProvider) => void;
   reset: () => void;
 }
 
@@ -100,6 +101,13 @@ export const useSearchStore = create<SearchState>((set, get) => ({
   clearHistory: () => {
     set({ history: [] });
     saveHistory([]);
+  },
+  removeHistory: (kw, provider) => {
+    const next = get().history.filter(
+      (h) => !(h.keyword === kw && h.provider === provider),
+    );
+    set({ history: next });
+    saveHistory(next);
   },
   reset: () =>
     set({

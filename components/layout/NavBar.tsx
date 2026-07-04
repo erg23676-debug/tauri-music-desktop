@@ -55,6 +55,14 @@ export function NavBar() {
     const q = (kw ?? keyword).trim();
     if (!q) return;
     router.push(`/search?q=${encodeURIComponent(q)}`);
+    // 提交后自动关闭搜索框，收缩回导航栏
+    startClose();
+    // 动画时长与 search-expand 对齐（350ms），结束后清理状态
+    window.setTimeout(() => {
+      setSearchMode(false);
+      setSearchClosing(false);
+      setKeyword("");
+    }, 350);
   };
 
   /** 关闭搜索框：收缩动画结束后调用，重置状态 */

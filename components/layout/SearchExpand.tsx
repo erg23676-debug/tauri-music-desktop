@@ -59,6 +59,7 @@ export function SearchExpand({
   );
   const history = useSearchStore((s) => s.history);
   const clearHistory = useSearchStore((s) => s.clearHistory);
+  const removeHistory = useSearchStore((s) => s.removeHistory);
 
   const setProvider = useProviderStore((s) => s.setProvider);
   const currentProvider = useProviderStore((s) => s.provider);
@@ -193,21 +194,46 @@ export function SearchExpand({
                     <span className="leading-none">清空</span>
                   </button>
                 </div>
-                <div className="flex flex-wrap gap-1.5 px-1 pb-1">
-                  {history.map((h, i) => (
-                    <button
-                      key={`${h.keyword}-${h.provider}-${i}`}
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => pickHistory(h.keyword, h.provider)}
-                      className="cursor-pointer rounded-full bg-muted/60 px-2.5 py-1 text-xs leading-none text-foreground transition-colors hover:bg-muted"
-                    >
-                      <span>{h.keyword}</span>
-                      <span className="ml-1.5 text-muted-foreground">
-                        · {providerLabel(h.provider)}
-                      </span>
-                    </button>
-                  ))}
+                {/* 最多展示 3 行，超出裁剪并以渐变遮罩示意省略 */}
+                <div className="relative max-h-[4.75rem] overflow-hidden px-1 pb-1">
+                  <div className="flex flex-wrap gap-1.5">
+                    {history.map((h, i) => (
+                      <div
+                        key={`${h.keyword}-${h.provider}-${i}`}
+                        className="group relative inline-flex items-center"
+                      >
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => pickHistory(h.keyword, h.provider)}
+                          className="cursor-pointer rounded-full bg-muted/60 px-2.5 py-1 text-xs leading-none text-foreground transition-colors hover:bg-muted"
+                        >
+                          <span>{h.keyword}</span>
+                          <span className="ml-1.5 text-muted-foreground">
+                            · {providerLabel(h.provider)}
+                          </span>
+                        </button>
+                        {/* hover 时悬浮在右侧的删除按钮（不占位） */}
+                        <button
+                          type="button"
+                          aria-label="删除"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeHistory(h.keyword, h.provider);
+                          }}
+                          className="absolute right-0.5 top-0.5 z-10 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full bg-card text-muted-foreground opacity-0 shadow-sm ring-1 ring-border/60 transition-all hover:bg-destructive hover:text-destructive-foreground group-hover:opacity-100"
+                        >
+                          <X className="h-2.5 w-2.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  {/* 底部渐变遮罩：超过 3 行时视觉上暗示被截断 */}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3 bg-gradient-to-t from-card/80 to-transparent" />
                 </div>
               </div>
             )}
