@@ -32,6 +32,7 @@ pub fn run() {
             commands::search::search_suggestions,
             commands::search::get_song_url,
             commands::lyrics::get_lyrics,
+            commands::recommend::recommend_home,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

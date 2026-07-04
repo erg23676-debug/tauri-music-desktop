@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
-  Home,
+  Sparkles,
   Search,
   ListMusic,
   User,
@@ -100,22 +100,22 @@ export function NavBar() {
           >
             <GlassPill contentClassName="gap-1 px-1 py-1">
               <ul className="flex h-full items-center gap-1 whitespace-nowrap">
-                {/* 首页 */}
-                <li>
-                  <Link
-                    href="/home"
-                    className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm transition-colors ${
-                      pathname === "/home" || pathname.startsWith("/home/")
-                        ? "bg-primary/15 text-primary"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
-                  >
-                    <Home className="h-4 w-4" />
-                    <span>首页</span>
-                  </Link>
-                </li>
+              {/* 首页 */}
+              <li>
+                <Link
+                  href="/home"
+                  className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm transition-colors ${
+                    pathname === "/home" || pathname.startsWith("/home/")
+                      ? "bg-primary/15 text-primary"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>推荐</span>
+                </Link>
+              </li>
 
-                {/* 搜索按钮 */}
+               {/* 搜索按钮 */}
                 <li>
                   <button
                     type="button"

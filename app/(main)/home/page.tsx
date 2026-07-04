@@ -1,97 +1,66 @@
 "use client";
 
-import Link from "next/link";
-import {
-  Pagination,
-  SearchBar,
-  SearchResults,
-  useSearch,
-  useSearchStore,
-} from "@/features/search";
+import { Sparkles, RefreshCw } from "lucide-react";
+import { useRecommend, RecommendSectionView } from "@/features/recommend";
 
 /**
- * 首页 /home（带顶栏，位于 (main) 分组内）。
- * 提供歌曲搜索与播放。账号登录/退出已迁至 /settings 页面。
- *
- * 搜索交互现已复用 features/search 模块：状态由 useSearchStore + useSearch 编排，
- * 联想下拉、结果列表、翻页均来自共享组件，与 /search 页面行为一致。
+ * /home 首页 = 推荐页。
+ * 展示多个推荐板块：每日推荐 / 最新音乐 / 新歌榜 / 热歌榜 等。
+ * 板块内容随当前音源（provider）变化，切换音源自动重新拉取。
+ * 不同板块使用不同布局（横滑大卡片 / 排行榜列表），避免视觉单调。
  */
 export default function HomePage() {
-  const { keyword, setKeyword, search, page, isSearching, playSong } =
-    useSearch();
-  const results = useSearchStore((s) => s.results);
-  const hasMore = useSearchStore((s) => s.hasMore);
-  const hasSearched = useSearchStore((s) => s.hasSearched);
+  const { sections, loading, provider, refresh, playSong } = useRecommend();
 
   return (
     <div className="p-6">
-      <h1 className="text-xl font-semibold text-foreground">Home</h1>
-      <p className="mt-1 text-sm text-muted-foreground">搜索并播放歌曲</p>
-
-      {/* 账号入口 */}
-      <div className="mt-4">
-        <Link
-          href="/settings"
-          className="inline-block text-sm text-primary hover:underline"
-        >
-          账号管理 →
-        </Link>
-      </div>
-
-      {/* 搜索区域 */}
-      <div className="mt-8 border-t pt-6">
-        <h2 className="text-lg font-medium text-foreground">搜索歌曲</h2>
-        <div className="mt-4">
-          <SearchBar
-            keyword={keyword}
-            onKeywordChange={setKeyword}
-            onSubmit={() => search(1)}
-            loading={isSearching}
-          />
+      {/* 标题区 */}
+      <div className="mb-6 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-5 w-5 text-primary" />
+          <h1 className="text-xl font-semibold text-foreground">推荐</h1>
+          <span className="text-sm text-muted-foreground">
+            · {provider === "qq" ? "QQ音乐" : "网易云"}
+          </span>
         </div>
-
-        {/* 状态展示 */}
-        {isSearching && results.length === 0 && (
-          <div className="mt-6 text-center text-sm text-muted-foreground">
-            搜索中...
-          </div>
-        )}
-
-        {hasSearched && !isSearching && results.length === 0 && (
-          <div className="mt-6 text-center text-sm text-muted-foreground">
-            未找到相关歌曲
-          </div>
-        )}
-
-        {/* 搜索结果 */}
-        {results.length > 0 && (
-          <div className="mt-6">
-            <p className="text-sm text-muted-foreground">
-              找到 {results.length} 首歌曲
-            </p>
-            <SearchResults
-              results={results}
-              onPlay={(s) => playSong(s, results)}
-            />
-            <Pagination
-              page={page}
-              hasMore={hasMore}
-              loading={isSearching}
-              onPrev={() => search(page - 1)}
-              onNext={() => search(page + 1)}
-            />
-          </div>
-        )}
-      </div>
-
-      <div className="mt-6">
-        <Link
-          href="/settings"
-          className="inline-block text-sm text-primary hover:underline"
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={loading}
+          className="flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
         >
-          前往设置 →
-        </Link>
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          刷新
+        </button>
       </div>
+
+      {/* 加载中 */}
+      {loading && sections.length === 0 && (
+        <div className="flex items-center justify-center py-20 text-sm text-muted-foreground">
+          <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+          加载推荐中...
+        </div>
+      )}
+
+      {/* 无数据（非加载状态） */}
+      {!loading && sections.length === 0 && (
+        <div className="flex flex-col items-center justify-center py-20 text-center">
+          <Sparkles className="mb-3 h-10 w-10 text-muted-foreground/50" />
+          <p className="text-sm text-muted-foreground">暂无推荐数据</p>
+          <p className="mt-1 text-xs text-muted-foreground/70">
+            切换音源或稍后刷新试试
+          </p>
+        </div>
+      )}
+
+      {/* 板块列表（按 kind 自动选择不同布局） */}
+      {sections.map((section, i) => (
+        <RecommendSectionView
+          key={`${section.kind}-${i}`}
+          section={section}
+          onPlay={playSong}
+        />
+      ))}
     </div>
   );
 }

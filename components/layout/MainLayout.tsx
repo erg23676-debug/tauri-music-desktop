@@ -29,7 +29,7 @@ export default function MainLayout({
         <div className="relative flex-1 overflow-hidden">
           <NavBar />
           <main
-            className="h-full overflow-auto px-4 pb-16"
+            className="h-full overflow-auto px-4 pb-26"
             style={{ paddingTop: NAV_BAR_HEIGHT }}
           >
             {children}

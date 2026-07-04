@@ -189,3 +189,24 @@ export function getLyrics(
 ): Promise<LyricLine[]> {
   return invoke("get_lyrics", { provider, platformId });
 }
+
+/** 推荐板块 */
+export interface RecommendSection {
+  /** 板块标识：daily_songs / new_songs / new_album / hot_songs / top_list 等 */
+  kind: string;
+  /** 板块标题（中文，前端可直接显示） */
+  title: string;
+  /** 板块副标题 */
+  subtitle: string;
+  /** 板块包含的歌曲列表（统一为 SearchSong） */
+  songs: SearchSong[];
+}
+
+/**
+ * 推荐首页：返回多个板块（每日推荐 / 最新音乐 / 新歌榜 / 热歌榜 等）。
+ * @param provider - 音源："qq" | "netease"
+ * @returns 推荐板块列表
+ */
+export function recommendHome(provider: MusicProvider): Promise<RecommendSection[]> {
+  return invoke<RecommendSection[]>("recommend_home", { provider });
+}

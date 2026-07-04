@@ -269,9 +269,9 @@ export function SearchExpand({
                     <span className="truncate text-foreground">
                       {s.keyword}
                     </span>
-                    <span
-                      className={`flex-shrink-0 rounded-full px-2 py-0.5 text-[10px] tracking-wide ${providerBadgeClass[s.provider]}`}
-                    >
+                   <span
+                      className={`flex-shrink-0 rounded-full px-2 py-0.5 text-[10px] tracking-wide ${providerBadgeClass[s.provider as MusicProvider] ?? ""}`}
+                   >
                       {providerLabel(s.provider)}
                     </span>
                   </button>

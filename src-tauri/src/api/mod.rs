@@ -66,6 +66,19 @@ pub struct SearchSuggestion {
     pub platform_id: String,
     pub provider: String,
 }
+/// 推荐板块类型
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecommendSection {
+    /// 板块标识：daily_songs / new_songs / new_album / hot_songs / top_list 等
+    pub kind: String,
+    /// 板块标题（中文，前端可直接显示）
+    pub title: String,
+    /// 板块副标题（可选）
+    #[serde(default)]
+    pub subtitle: String,
+    /// 板块包含的歌曲列表（统一为 SearchSong）
+    pub songs: Vec<SearchSong>,
+}
 
 /// 统一的用户代理
 pub const DEFAULT_USER_AGENT: &str =
@@ -119,6 +132,16 @@ pub async fn get_song_url(provider: &str, platform_id: &str) -> Result<SongUrlRe
     match provider {
         "qq" => qq::get_song_url(platform_id, &cookie).await,
         "netease" => netease::get_song_url(platform_id, &cookie).await,
+        _ => Err(format!("[api] 不支持的音源: {}", provider)),
+    }
+}
+
+/// 推荐首页：返回多个板块（每日推荐 / 最新音乐 / 新歌榜 / 热歌榜 等）。
+/// provider: "qq" | "netease"
+pub async fn recommend_home(provider: &str) -> Result<Vec<RecommendSection>, String> {
+    match provider {
+        "qq" => qq::recommend_home().await,
+        "netease" => netease::recommend_home().await,
         _ => Err(format!("[api] 不支持的音源: {}", provider)),
     }
 }

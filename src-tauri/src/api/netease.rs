@@ -1,5 +1,6 @@
 use crate::api::{build_client, load_cookie, DEFAULT_USER_AGENT, PlaybackRestriction, SearchSong, SongUrlResult, SearchSuggestion};
 use crate::utils::logger;
+use crate::api::RecommendSection;
 
 /// 网易云音乐质量候选（名称, 比特率, 中文描述）
 pub const NETEASE_QUALITY_CANDIDATES: &[(&str, u32, &str)] = &[
@@ -456,4 +457,219 @@ pub async fn get_user_info(cookie: &str) -> Result<crate::api::UserInfo, String>
         avatar,
         vip_label,
     })
+}
+
+/// 将网易云歌曲 JSON 项映射为统一的 SearchSong（复用搜索解析逻辑）
+fn map_netease_song(item: &serde_json::Value) -> Option<SearchSong> {
+    let id = item.get("id").and_then(|v| v.as_i64()).unwrap_or(0).to_string();
+    if id == "0" {
+        return None;
+    }
+    let name = item
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    if name.is_empty() {
+        return None;
+    }
+
+    let artist = item
+        .get("ar")
+        .or(item.get("artists"))
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|s| s.get("name").and_then(|v| v.as_str()))
+                .collect::<Vec<_>>()
+                .join(" / ")
+        })
+        .unwrap_or_default();
+
+    let album_obj = item.get("al").or(item.get("album"));
+    let album = album_obj
+        .and_then(|v| v.get("name"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let cover_raw = album_obj
+        .and_then(|v| v.get("picUrl"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let cover = if cover_raw.is_empty() {
+        String::new()
+    } else if cover_raw.starts_with("http") {
+        cover_raw
+    } else {
+        format!("https://p1.music.126.net{}", cover_raw)
+    };
+
+    let duration = item
+        .get("dt")
+        .or(item.get("duration"))
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let fee = item
+        .get("fee")
+        .and_then(|v| v.as_u64())
+        .map(|n| n as u32)
+        .unwrap_or(0);
+    let vip = fee == 1;
+    let quality = if item
+        .get("hr")
+        .and_then(|v| v.as_i64())
+        .map(|n| n > 0)
+        .unwrap_or(false)
+    {
+        "Hi-Res".to_string()
+    } else if item
+        .get("sq")
+        .and_then(|v| v.as_i64())
+        .map(|n| n > 0)
+        .unwrap_or(false)
+    {
+        "无损 FLAC".to_string()
+    } else {
+        String::new()
+    };
+
+    Some(SearchSong {
+        id: format!("netease_{}", id),
+        name,
+        artist,
+        album,
+        cover,
+        duration,
+        provider: "netease".to_string(),
+        platform_id: id,
+        fee,
+        vip,
+        quality,
+    })
+}
+
+/// 通用 POST 请求网易云接口，返回解析后的 JSON
+async fn netease_post_json(url: &str, params: &str) -> Result<serde_json::Value, String> {
+    let cookie = load_cookie(MODULE);
+    let client = build_client(MODULE)?;
+    let mut request = client
+        .post(url)
+        .header("Referer", REFERER)
+        .header("User-Agent", DEFAULT_USER_AGENT)
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .body(params.to_string());
+    if !cookie.is_empty() {
+        request = request.header("Cookie", &cookie);
+    }
+    let response = request
+        .send()
+        .await
+        .map_err(|e| format!("[{}] 推荐请求失败: {}", MODULE, e))?;
+    let status = response.status().as_u16();
+    let body = response
+        .text()
+        .await
+        .map_err(|e| format!("[{}] 读取推荐响应失败: {}", MODULE, e))?;
+    logger::api_response(MODULE, status, &body);
+    serde_json::from_str(&body)
+        .map_err(|e| format!("[{}] 解析推荐 JSON 失败: {}", MODULE, e))
+}
+
+/// 网易云推荐首页：每日推荐 + 最新音乐 + 热歌榜
+pub async fn recommend_home() -> Result<Vec<RecommendSection>, String> {
+    let mut sections = Vec::new();
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis().to_string())
+        .unwrap_or_else(|_| "0".to_string());
+
+    // 1) 每日推荐（需登录 cookie；未登录会失败，跳过该板块）
+    if let Ok(json) = netease_post_json(
+        "https://music.163.com/api/v3/discovery/recommend/songs",
+        &format!("timestamp={}", ts),
+    )
+    .await
+    {
+        let songs_raw = json
+            .get("data")
+            .and_then(|v| v.get("dailySongs").or(v.get("recommend")))
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let songs: Vec<SearchSong> = songs_raw
+            .iter()
+            .filter_map(|s| map_netease_song(s))
+            .take(12)
+            .collect();
+        if !songs.is_empty() {
+            sections.push(RecommendSection {
+                kind: "daily_songs".to_string(),
+                title: "每日推荐".to_string(),
+                subtitle: "根据你的口味每日更新".to_string(),
+                songs,
+            });
+        }
+    }
+
+    // 2) 最新音乐（新歌速递，无需登录）
+    if let Ok(json) = netease_post_json(
+        "https://music.163.com/api/personalized/newsong",
+        &format!("limit=12&timestamp={}", ts),
+    )
+    .await
+    {
+        let songs_raw = json
+            .get("result")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        // newsong 返回结构略不同：每项是 { song: {...} }
+        let songs: Vec<SearchSong> = songs_raw
+            .iter()
+            .filter_map(|item| {
+                let inner = item.get("song").unwrap_or(item);
+                map_netease_song(inner)
+            })
+            .take(12)
+            .collect();
+        if !songs.is_empty() {
+            sections.push(RecommendSection {
+                kind: "new_songs".to_string(),
+                title: "最新音乐".to_string(),
+                subtitle: "新歌速递".to_string(),
+                songs,
+            });
+        }
+    }
+
+    // 3) 热歌榜（排行榜 idx=3778678，无需登录）
+    if let Ok(json) = netease_post_json(
+        "https://music.163.com/api/playlist/detail",
+        &format!("id=3778678&timestamp={}", ts),
+    )
+    .await
+    {
+        let songs_raw = json
+            .get("result")
+            .and_then(|v| v.get("tracks"))
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let songs: Vec<SearchSong> = songs_raw
+            .iter()
+            .filter_map(|s| map_netease_song(s))
+            .take(12)
+            .collect();
+        if !songs.is_empty() {
+            sections.push(RecommendSection {
+                kind: "hot_songs".to_string(),
+                title: "热歌榜".to_string(),
+                subtitle: "网易云热歌".to_string(),
+                songs,
+            });
+        }
+    }
+
+    Ok(sections)
 }
