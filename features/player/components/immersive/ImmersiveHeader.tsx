@@ -25,10 +25,10 @@ export function ImmersiveHeader({ current, onClose }: ImmersiveHeaderProps) {
         <button
           type="button"
           onClick={onClose}
-          className="flex items-center justify-center w-10 h-full cursor-pointer text-white/60 transition-colors hover:text-white"
+          className="flex items-center justify-center w-12 h-full cursor-pointer text-white/60 transition-colors hover:text-white pr-2"
           aria-label="关闭沉浸式视图"
         >
-          <ChevronDown className="h-5 w-5" />
+          <ChevronDown className="h-7 w-7" />
         </button>
       </div>
 
