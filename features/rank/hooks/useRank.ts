@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getSongUrl,
   rankList,
-  RANK_HOME_PREVIEW_SIZE,
   RANK_HOME_TYPES,
   type MusicProvider,
   type SearchSong,
@@ -37,7 +36,7 @@ export function useRank() {
       setLoading(true);
       try {
         const results = await Promise.allSettled(
-          RANK_HOME_TYPES.map((t) => rankList(p, t, 1, RANK_HOME_PREVIEW_SIZE)),
+          RANK_HOME_TYPES.map((t) => rankList(p, t, 1, 999)),
         );
 
         const ok = RANK_HOME_TYPES.map((t, i) => results[i])

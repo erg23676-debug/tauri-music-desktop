@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRankStore } from "@/stores/rank";
 import {
   getSongUrl,
   rankList,
@@ -16,8 +17,6 @@ import { useProviderStore } from "@/stores/provider";
 import { usePlayerStore } from "@/stores/player";
 import { searchSongToTrack } from "@/features/search/types";
 
-/** 详情页默认每页数量 */
-const DEFAULT_PAGE_SIZE = 20;
 
 interface UseSectionDetailArgs {
   category: SectionCategory;
@@ -27,37 +26,54 @@ interface UseSectionDetailArgs {
 /**
  * 板块详情 hook：按 category 派发到不同后端接口，统一归一化为 SectionDetail。
  *
- * - category === "rank"    → 走 rankList（分页：page/pageSize）
- * - category === "section" → 走 recommendSection（全量，前端切片展示，不支持翻页）
+ * - category === "rank"    → 从 localStorage 缓存读取完整排行榜数据（不支持翻页）
+ * - category === "section" → 走 recommendSection（全量，不支持翻页）
  *
- * 接口语义不一致是音乐平台本身的差异：排行榜是固定有序列表支持翻页，
- * 每日推荐/最新音乐是算法生成的一次性列表，平台不提供分页。
+ * 排行榜数据在首页获取时已存入 localStorage，详情页直接读取缓存。
  */
 export function useSectionDetail({ category, id }: UseSectionDetailArgs) {
   const provider = useProviderStore((s) => s.provider);
   const [detail, setDetail] = useState<SectionDetail | null>(null);
+  const rankCache = useRankStore((s) => s.ranks[provider as MusicProvider] ?? []);
+  const loadFromStorage = useRankStore((s) => s.loadFromStorage);
   const [loading, setLoading] = useState(false);
-  const [page, setPage] = useState(1);
-  const pageSize = DEFAULT_PAGE_SIZE;
+  
+  
 
   const fetchDetail = useCallback(
     async (p: MusicProvider, fetchPage: number) => {
       setLoading(true);
       try {
         if (category === "rank") {
-          // 排行榜：走分页接口
-          const result = await rankList(p, id as RankType, fetchPage, pageSize);
-          setDetail({
-            category,
-            id: result.rank_type,
-            title: result.title,
-            subtitle: "",
-            songs: result.songs,
-            page: result.page,
-            pageSize: result.page_size,
-            total: result.total,
-            pageable: true,
-          });
+          // 排行榜：优先从 localStorage 缓存读取完整数据
+          const cachedRank = rankCache.find((r) => r.rank_type === id);
+          if (cachedRank) {
+            setDetail({
+              category,
+              id: cachedRank.rank_type,
+              title: cachedRank.title,
+              subtitle: "",
+              songs: cachedRank.songs,
+              page: 1,
+              pageSize: cachedRank.songs.length,
+              total: cachedRank.songs.length,
+              pageable: false,
+            });
+          } else {
+            // 缓存未命中时才请求接口
+            const result = await rankList(p, id as RankType, fetchPage, 999);
+            setDetail({
+              category,
+              id: result.rank_type,
+              title: result.title,
+              subtitle: "",
+              songs: result.songs,
+              page: 1,
+              pageSize: result.songs.length,
+              total: result.songs.length,
+              pageable: false,
+            });
+          }
         } else {
           // 推荐板块：走全量接口（后端返回全部，详情页直接展示全量）
           const section = await recommendSection(p, id);
@@ -68,7 +84,7 @@ export function useSectionDetail({ category, id }: UseSectionDetailArgs) {
             subtitle: section.subtitle ?? "",
             songs: section.songs,
             page: 1,
-            pageSize: section.songs.length || pageSize,
+            pageSize: section.songs.length,
             total: section.songs.length,
             pageable: false,
           });
@@ -80,43 +96,23 @@ export function useSectionDetail({ category, id }: UseSectionDetailArgs) {
         setLoading(false);
       }
     },
-    [category, id, pageSize],
+    [category, id, rankCache],
   );
 
   // 初次加载 / provider 变化 / 翻页时重新拉取
+
+  // 客户端挂载后从 localStorage 恢复缓存
+  useEffect(() => {
+    loadFromStorage(provider as MusicProvider);
+  }, [provider, loadFromStorage]);
   useEffect(() => {
     if (!id) return;
-    fetchDetail(provider as MusicProvider, page);
-  }, [provider, id, page, fetchDetail]);
+    fetchDetail(provider as MusicProvider, 1);
+  }, [provider, id, fetchDetail]);
 
-  /** 下一页（仅 rank 类可用） */
-  const nextPage = useCallback(() => {
-    if (!detail || !detail.pageable) return;
-    const maxPage = Math.ceil(detail.total / detail.pageSize);
-    if (page < maxPage) setPage((p) => p + 1);
-  }, [detail, page]);
-
-  /** 上一页（仅 rank 类可用） */
-  const prevPage = useCallback(() => {
-    if (!detail || !detail.pageable) return;
-    if (page > 1) setPage((p) => p - 1);
-  }, [detail, page]);
-
-  /** 跳到指定页（仅 rank 类可用） */
-  const goToPage = useCallback(
-    (target: number) => {
-      if (!detail || !detail.pageable) return;
-      const maxPage = Math.max(1, Math.ceil(detail.total / detail.pageSize));
-      const clamped = Math.min(Math.max(1, target), maxPage);
-      setPage(clamped);
-    },
-    [detail],
-  );
-
-  /** 刷新当前页 */
   const refresh = useCallback(() => {
-    fetchDetail(provider as MusicProvider, page);
-  }, [provider, page, fetchDetail]);
+    fetchDetail(provider as MusicProvider, 1);
+  }, [provider, fetchDetail]);
 
   /**
    * 播放某首歌（把当前页歌曲作为队列）。
@@ -164,12 +160,7 @@ export function useSectionDetail({ category, id }: UseSectionDetailArgs) {
   return {
     detail,
     loading,
-    page,
-    pageSize,
     provider,
-    nextPage,
-    prevPage,
-    goToPage,
     refresh,
     playSong,
   } as const;

@@ -1,8 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
-import { Play, Clock, Crown, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { Play, Clock, Crown, RefreshCw } from "lucide-react";
 import { LiquidGlass } from "@/components/ui";
 import { getCoverUrl } from "@/config/env";
 import { formatDuration, providerLabel } from "@/features/search/types";
@@ -12,11 +11,10 @@ import type { SectionCategory, SearchSong } from "@/lib/tauri/commands";
 /**
  * 板块详情内容。
  * 路由查询参数：?type=rank&id=surge  或  ?type=section&id=daily_songs
- *   - type=rank    → 排行榜（走 rankList 分页接口，支持翻页）
+ *   - type=rank    → 排行榜（从 localStorage 读取完整数据，不支持翻页）
  *   - type=section → 推荐板块（走 recommend_section 全量接口，不支持翻页）
  *
- * 不同平台的接口语义不一致：排行榜是固定有序列表支持翻页，
- * 每日推荐/最新音乐是算法生成的一次性列表，这里按 type 派发并在 hook 层归一化。
+ * 排行榜数据在首页获取时已存入 localStorage，详情页直接读取缓存。
  * 每行歌曲均使用 LiquidGlass 液态玻璃，行间留缝透出背景。
  */
 export default function SectionDetailContent() {
@@ -29,30 +27,15 @@ export default function SectionDetailContent() {
   const {
     detail,
     loading,
-    page,
-    nextPage,
-    prevPage,
-    goToPage,
     refresh,
     playSong,
   } = useSectionDetail({ category, id });
 
   const songs: SearchSong[] = detail?.songs ?? [];
 
-  // 全局序号：分页时第 2 页的第 1 首是第 21 名
-  const rankBase = useMemo(() => {
-    if (!detail || !detail.pageable) return 0;
-    return (detail.page - 1) * detail.pageSize;
-  }, [detail]);
-
   const handlePlayAll = () => {
     if (songs.length > 0) playSong(songs[0], songs);
   };
-
-  // 翻页器信息（仅 rank 类有）
-  const totalPages = detail?.pageable
-    ? Math.max(1, Math.ceil(detail.total / detail.pageSize))
-    : 1;
 
   const rankClass = (rank: number) => {
     if (rank === 1) return "text-amber-500";
@@ -89,7 +72,6 @@ export default function SectionDetailContent() {
             <p className="mt-1 text-sm text-muted-foreground">
               {detail?.subtitle ? `${detail.subtitle} · ` : ""}
               {detail?.total ?? songs.length} 首
-              {detail?.pageable ? `（第 ${page}/${totalPages} 页）` : ""}
             </p>
           )}
         </div>
@@ -133,7 +115,7 @@ export default function SectionDetailContent() {
       {songs.length > 0 && (
         <div className="space-y-1.5">
           {songs.map((song, idx) => {
-            const rank = rankBase + idx + 1;
+            const rank = idx + 1;
             return (
               <LiquidGlass key={`${song.id}-${idx}`} borderRadius={12}>
                 <div
@@ -223,34 +205,6 @@ export default function SectionDetailContent() {
         </div>
       )}
 
-      {/* 翻页器（仅 rank 类且总数超过一页时显示） */}
-      {detail?.pageable && totalPages > 1 && (
-        <div className="mt-6 flex items-center justify-center gap-2">
-          <button
-            type="button"
-            onClick={prevPage}
-            disabled={page <= 1 || loading}
-            className="flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-            上一页
-          </button>
-
-          <span className="min-w-[80px] text-center text-xs tabular-nums text-muted-foreground">
-            {page} / {totalPages}
-          </span>
-
-          <button
-            type="button"
-            onClick={nextPage}
-            disabled={page >= totalPages || loading}
-            className="flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent"
-          >
-            下一页
-            <ChevronRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
     </div>
   );
 }
