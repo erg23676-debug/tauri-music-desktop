@@ -16,10 +16,14 @@ pub fn api_request(module: &str, method: &str, url: &str, params: &[(&str, &str)
     }
 }
 
-/// 打印 API 响应日志（完整内容）
-pub fn api_response(module: &str, status: u16, body: &str) {
+/// 打印 API 响应日志
+pub fn api_response(module: &str, status: u16, _body: &str) {
     println!("[{}] 状态码: {}", module, status);
-    println!("[{}] 响应: {}", module, body);
     println!("[{}] {}", module, SEPARATOR);
     println!();
+}
+
+/// 打印警告日志
+pub fn warn(module: &str, message: &str) {
+    println!("[{}] ⚠️ 警告: {}", module, message);
 }

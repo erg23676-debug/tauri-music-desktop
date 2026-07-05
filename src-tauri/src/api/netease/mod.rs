@@ -118,6 +118,8 @@ pub async fn netease_post_json(url: &str, params: &str) -> Result<serde_json::Va
     use crate::utils::logger;
     let cookie = load_cookie(MODULE);
     let client = build_client(MODULE)?;
+    // 记录请求日志
+    logger::api_request(MODULE, "POST", url, &[("params", params)]);
     let mut request = client
         .post(url)
         .header("Referer", REFERER)

@@ -125,6 +125,8 @@ pub async fn qq_musicu_post(req_body: &serde_json::Value) -> Result<serde_json::
     let url = "https://u.y.qq.com/cgi-bin/musicu.fcg";
     let cookie = load_cookie(MODULE);
     let client = build_client(MODULE)?;
+    // 记录请求日志
+    logger::api_request(MODULE, "POST", url, &[("body", &req_body.to_string())]);
     let mut request = client
         .post(url)
         .header("Referer", REFERER)

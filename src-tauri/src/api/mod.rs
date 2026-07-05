@@ -123,6 +123,9 @@ pub struct RankListResult {
     pub rank_type: String,
     /// 榜单标题（中文，前端可直接显示）
     pub title: String,
+    /// 榜单描述/副标题
+    #[serde(default)]
+    pub description: String,
     /// 当前页码（从 1 开始）
     pub page: i32,
     /// 每页数量

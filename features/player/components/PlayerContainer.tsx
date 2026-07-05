@@ -64,8 +64,9 @@ export function PlayerContainer({ audioRef }: PlayerContainerProps) {
     }
   };
 
-  // 处理歌词按钮点击（只要有当前播放的音乐就能打开）
-  const handleLyricsClick = useCallback(() => {
+  // 处理封面/歌曲信息点击，打开沉浸模式
+  const handleTrackInfoClick = useCallback(() => {
+    console.log('点击了封面/歌曲信息', { current: !!current, showLyrics });
     if (!current) return;
     setShowLyrics(true);
   }, [current, setShowLyrics]);
@@ -89,8 +90,19 @@ export function PlayerContainer({ audioRef }: PlayerContainerProps) {
 
             {/* 三栏控制布局 */}
             <div className="grid grid-cols-3 items-center px-4 pb-2 pt-1">
-              {/* 左侧：封面 + 歌曲信息 */}
-              <div className="flex items-center gap-1.5">
+              {/* 左侧：封面 + 歌曲信息（点击打开沉浸模式） */}
+              <div
+                className={`flex items-center gap-1.5 ${current ? "cursor-pointer" : ""}`}
+                onClick={handleTrackInfoClick}
+                role={current ? "button" : undefined}
+                tabIndex={current ? 0 : undefined}
+                onKeyDown={(e) => {
+                  if (current && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    handleTrackInfoClick();
+                  }
+                }}
+              >
                 <CoverArt cover={current?.cover} isPlaying={isPlaying} />
                 {current ? (
                   <TrackInfo track={current} />
@@ -117,11 +129,11 @@ export function PlayerContainer({ audioRef }: PlayerContainerProps) {
 
               {/* 右侧：功能按钮 */}
               <div className="flex items-center justify-end gap-2 h-full">
+                {/* 桌面歌词按钮（暂时预留） */}
                 <GlassIcon
                   icon={Music}
                   size="sm"
-                  onClick={handleLyricsClick}
-                  title="歌词"
+                  title="桌面歌词"
                   className={!current ? "opacity-50 cursor-not-allowed" : ""}
                 />
                 <div data-playlist-trigger className="flex items-center">

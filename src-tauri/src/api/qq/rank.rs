@@ -20,7 +20,8 @@ fn top_id(rank_type: RankType) -> i32 {
 }
 
 /// 从 musicu ToplistInfoServer 拉取单个榜单的全量歌曲（有序列表）
-async fn fetch_toplist(top_id: i32) -> Result<Vec<SearchSong>, String> {
+async fn fetch_toplist(top_id: i32) -> Result<(Vec<SearchSong>, String), String> {
+    use crate::utils::logger;
     let req_body = serde_json::json!({
         "comm": { "ct": "24", "cv": "0" },
         "req": {
@@ -31,14 +32,47 @@ async fn fetch_toplist(top_id: i32) -> Result<Vec<SearchSong>, String> {
     });
 
     let json = qq_musicu_post(&req_body).await.unwrap_or_default();
-    let songs_raw = json
-        .get("req")
-        .and_then(|v| v.get("data"))
-        .and_then(|v| v.get("data"))
-        .and_then(|v| v.get("songInfoList"))
+
+    // 检查 API 返回结构
+    let req = json.get("req");
+    let data = req.and_then(|v| v.get("data"));
+    let data2 = data.and_then(|v| v.get("data"));
+    let song_info_list = data2.and_then(|v| v.get("songInfoList"));
+    let songs_raw = song_info_list
         .and_then(|v| v.as_array())
         .cloned()
         .unwrap_or_default();
+
+    // 获取描述信息
+    let description = data2
+        .and_then(|v| v.get("topId"))
+        .and_then(|v| v.as_i64())
+        .map(|id| format!("QQ音乐排行榜 {}", id))
+        .unwrap_or_default();
+
+    // 记录调试信息
+    if songs_raw.is_empty() {
+        logger::warn(
+            "qq",
+            &format!(
+                "榜单 {} 返回空数据: req={}, data={}, data2={}, songInfoList={}",
+                top_id,
+                req.is_some(),
+                data.is_some(),
+                data2.is_some(),
+                song_info_list.is_some()
+            ),
+        );
+        // 如果某一级不存在，检查上一级的字段
+        if let Some(data_obj) = data2 {
+            if let Some(data_map) = data_obj.as_object() {
+                logger::warn(
+                    "qq",
+                    &format!("data2 字段: {:?}", data_map.keys().collect::<Vec<_>>()),
+                );
+            }
+        }
+    }
 
     let songs: Vec<SearchSong> = songs_raw
         .iter()
@@ -48,7 +82,7 @@ async fn fetch_toplist(top_id: i32) -> Result<Vec<SearchSong>, String> {
         })
         .collect();
 
-    Ok(songs)
+    Ok((songs, description))
 }
 
 /// 返回前端约定的榜单类型字符串
@@ -67,7 +101,7 @@ pub async fn rank_list(
     page: i32,
     page_size: i32,
 ) -> Result<RankListResult, String> {
-    let all = fetch_toplist(top_id(rank_type)).await?;
+    let (all, description) = fetch_toplist(top_id(rank_type)).await?;
     let total = all.len() as i32;
 
     // 按页切片：page 从 1 开始
@@ -82,6 +116,7 @@ pub async fn rank_list(
     Ok(RankListResult {
         rank_type: rank_type_key(rank_type).to_string(),
         title: rank_type.title().to_string(),
+        description,
         page,
         page_size,
         total,

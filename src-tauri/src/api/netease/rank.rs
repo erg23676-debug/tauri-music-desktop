@@ -28,7 +28,8 @@ fn timestamp() -> String {
 }
 
 /// 从歌单详情拉取榜单全量歌曲（有序列表）
-async fn fetch_playlist(playlist_id: i64) -> Result<Vec<SearchSong>, String> {
+async fn fetch_playlist(playlist_id: i64) -> Result<(Vec<SearchSong>, String), String> {
+    use crate::utils::logger;
     let ts = timestamp();
     let json = netease_post_json(
         "https://music.163.com/api/playlist/detail",
@@ -36,19 +37,65 @@ async fn fetch_playlist(playlist_id: i64) -> Result<Vec<SearchSong>, String> {
     )
     .await?;
 
-    let songs_raw = json
-        .get("result")
-        .and_then(|v| v.get("tracks"))
+    // 检查 API 返回结构
+    let result = json.get("result");
+    let tracks = result.and_then(|v| v.get("tracks"));
+    let songs_raw = tracks
         .and_then(|v| v.as_array())
         .cloned()
         .unwrap_or_default();
+
+    // 获取描述信息
+    let description = result
+        .and_then(|v| v.get("description"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+
+    // 记录调试信息
+    if songs_raw.is_empty() {
+        logger::warn(
+            "netease",
+            &format!(
+                "榜单歌单 {} 返回空数据: result={}, tracks={}",
+                playlist_id,
+                result.is_some(),
+                tracks.is_some()
+            ),
+        );
+        // 记录完整的 API 响应结构
+        if let Some(json_obj) = json.as_object() {
+            logger::warn(
+                "netease",
+                &format!("API 响应字段: {:?}", json_obj.keys().collect::<Vec<_>>()),
+            );
+        }
+        // 如果 result 存在但 tracks 不存在，检查是否有其他字段
+        if let Some(result_obj) = result {
+            if let Some(result_map) = result_obj.as_object() {
+                logger::warn(
+                    "netease",
+                    &format!("result 字段: {:?}", result_map.keys().collect::<Vec<_>>()),
+                );
+            }
+        }
+        // 如果没有 result 字段，检查是否有其他错误信息
+        let code = json.get("code").and_then(|v| v.as_i64()).unwrap_or(0);
+        let msg = json.get("msg").and_then(|v| v.as_str()).unwrap_or("");
+        if code != 200 {
+            logger::warn(
+                "netease",
+                &format!("API 错误: code={}, msg={}", code, msg),
+            );
+        }
+    }
 
     let songs: Vec<SearchSong> = songs_raw
         .iter()
         .filter_map(|s| map_netease_song(s))
         .collect();
 
-    Ok(songs)
+    Ok((songs, description))
 }
 
 /// 返回前端约定的榜单类型字符串
@@ -67,7 +114,7 @@ pub async fn rank_list(
     page: i32,
     page_size: i32,
 ) -> Result<RankListResult, String> {
-    let all = fetch_playlist(playlist_id(rank_type)).await?;
+    let (all, description) = fetch_playlist(playlist_id(rank_type)).await?;
     let total = all.len() as i32;
 
     // 按页切片：page 从 1 开始
@@ -82,6 +129,7 @@ pub async fn rank_list(
     Ok(RankListResult {
         rank_type: rank_type_key(rank_type).to_string(),
         title: rank_type.title().to_string(),
+        description,
         page,
         page_size,
         total,
