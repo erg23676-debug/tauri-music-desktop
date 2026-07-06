@@ -1,4 +1,4 @@
-import { AccountSection } from "@/components/settings";
+import { AccountSection, DesktopLyricsSection } from "@/components/settings";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 
 /**
@@ -12,7 +12,7 @@ export default function SettingsPage() {
       <header>
         <h1 className="text-xl font-semibold text-foreground">设置</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          管理音源账号与主题外观。
+          管理音源账号、桌面歌词与主题外观。
         </p>
       </header>
 
@@ -29,6 +29,15 @@ export default function SettingsPage() {
           选择明暗模式与配色，设置会被记住。
         </p>
         <ThemeSwitcher />
+      </section>
+
+      {/* 桌面歌词 */}
+      <section className="space-y-3">
+        <h2 className="text-sm font-medium text-foreground">桌面歌词</h2>
+        <p className="text-xs text-muted-foreground">
+          独立悬浮窗显示当前歌词，支持置顶、鼠标穿透与外观自定义。
+        </p>
+        <DesktopLyricsSection />
       </section>
     </div>
   );

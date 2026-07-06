@@ -32,6 +32,10 @@ pub fn run() {
             commands::search::search_suggestions,
             commands::search::get_song_url,
             commands::lyrics::get_lyrics,
+            commands::desktop_lyrics::open_desktop_lyrics,
+            commands::desktop_lyrics::close_desktop_lyrics,
+            commands::desktop_lyrics::set_desktop_lyrics_always_on_top,
+            commands::desktop_lyrics::set_desktop_lyrics_pin,
             commands::recommend::recommend_section,
             commands::rank::rank_list,
         ])

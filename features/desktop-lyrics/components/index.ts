@@ -1,0 +1,1 @@
+export { DesktopLyricsView } from "./DesktopLyricsView";

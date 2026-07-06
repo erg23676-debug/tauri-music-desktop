@@ -4,6 +4,7 @@ import { ParticleBackground } from "@/features/background";
 import { TitleBar, NavBar, NAV_BAR_HEIGHT } from "@/components/layout";
 import { PlayerContainer } from "@/features/player/components";
 import { useAudio } from "@/features/player/hooks";
+import { useDesktopLyricsBroadcaster } from "@/features/desktop-lyrics/hooks";
 
 /**
  * 应用外壳：顶栏常驻 + 内容区独立滚动 + Three.js 动态粒子背景。
@@ -18,6 +19,8 @@ export default function MainLayout({
 }) {
   // 初始化音频播放器
   const { audioRef } = useAudio();
+  // 桌面歌词广播器：把切歌 / 播放状态 / 时间基准推送给独立歌词窗口
+  useDesktopLyricsBroadcaster();
 
   return (
     <div className="relative flex h-screen flex-col overflow-hidden">
